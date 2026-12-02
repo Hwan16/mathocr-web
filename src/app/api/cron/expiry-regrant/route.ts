@@ -10,6 +10,8 @@ import { REPLY_TO } from "@/lib/mail";
 //       MIN_LOST(10) 이상인 계정. (profiles.credits 는 만료 후에도 다음 충전 전까지
 //       만료 당시 값이 남아 있어 "얼마나 날렸는지"를 그대로 읽을 수 있다)
 //       9크레딧 이하 손실은 대상이 아니다.
+//       유료 결제 이력(payments status=completed · amount>0)이 있는 계정도 대상이 아니다
+//       (2026-12-03 사용자 결정 — 결제 회원이 만료 후 재지급을 받은 사례를 보고 "결제자는 빼기").
 //
 //       시간창을 두는 이유(2026-07-22 리뷰): 재지급받은 계정이 재체험 크레딧을 다시
 //       만료로 날리면 후보 조건에 영원히 재진입
@@ -280,7 +282,7 @@ type Candidate = {
 type Scanned = Candidate & {
   grant: boolean;
   mail: boolean;
-  skip: "already_granted" | "unconfirmed" | "banned" | "mail_budget_deferred" | null;
+  skip: "already_granted" | "paid_user" | "unconfirmed" | "banned" | "mail_budget_deferred" | null;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -630,6 +632,7 @@ export async function GET(req: NextRequest) {
     // RPC 가드에 막힐 걸 알면서 지급·메일 슬롯만 매일 점유하는 것을 막는다.
     const redeemedIds = new Set<string>();
     const redeemedNorms = new Set<string>();
+    const paidIds = new Set<string>();
     if (pageRows.length > 0) {
       const { data: reds, error: redsError } = await supabase
         .from("promo_redemptions")
@@ -670,6 +673,26 @@ export async function GET(req: NextRequest) {
           if (r.normalized_email) redeemedNorms.add(r.normalized_email);
         }
       }
+
+      // 유료 결제 이력 계정 — 재지급 대상 아님 (2026-12-03 사용자 결정 "결제자는 빼기").
+      // 판정 기준은 expiry-reminder 의 '유료 결제 이력'과 같다(status=completed · amount>0).
+      // 프로모션·제보 보상·재지급은 payments 에 amount=0 으로 남으므로 결제로 치지 않는다.
+      const { data: paidRows, error: paidError } = await supabase
+        .from("payments")
+        .select("user_id")
+        .eq("status", "completed")
+        .gt("amount", 0)
+        .in("user_id", pageRows.map((p) => p.id));
+      if (paidError) {
+        // 결제 여부를 모르면 지급하지 않는다(fail-closed)
+        return NextResponse.json(
+          { error: `payments 조회 실패: ${paidError.message}` },
+          { status: 500 }
+        );
+      }
+      for (const r of paidRows ?? []) {
+        if (r.user_id) paidIds.add(r.user_id);
+      }
     }
 
     for (const p of pageRows) {
@@ -678,6 +701,11 @@ export async function GET(req: NextRequest) {
       const norm = normalizeEmailAlias(p.email);
       if (redeemedIds.has(p.id) || (norm && redeemedNorms.has(norm))) {
         scanned.push({ ...p, grant: false, mail: false, skip: "already_granted" });
+        continue;
+      }
+
+      if (paidIds.has(p.id)) {
+        scanned.push({ ...p, grant: false, mail: false, skip: "paid_user" });
         continue;
       }
 

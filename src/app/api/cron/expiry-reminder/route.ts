@@ -308,8 +308,8 @@ export async function GET(req: NextRequest) {
 
   // (2b) 최근 재지급(re_earlybird, expiry-regrant cron) 수신자 — 재지급 광고 메일이
   // 만료일(지급+7일)을 이미 고지했으므로, 7일 내에는 광고형 만료 임박 메일을 다시
-  // 보내지 않는다(2026-07-22 — 이틀 연속 광고 메일 방지). 중립형은 유지: 비동의
-  // 유료 사용자는 재지급을 조용히 받았기 때문에 이 안내가 유일한 고지다.
+  // 보내지 않는다(2026-07-22 — 이틀 연속 광고 메일 방지). 중립형은 억제하지 않는다
+  // (중립형 대상인 유료 사용자는 2026-12-03부터 재지급 대상이 아니라 겹칠 일도 없다).
   const recentRegrantIds = new Set<string>();
   if (candidates.length > 0) {
     const { data: regrantCode } = await supabase

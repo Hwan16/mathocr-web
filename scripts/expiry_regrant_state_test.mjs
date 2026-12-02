@@ -37,9 +37,14 @@ import path from "node:path";
 const STUB = `data:text/javascript,${encodeURIComponent(`
 export class NextRequest {}
 export const NextResponse = { json: (body, init) => ({ body, status: (init && init.status) || 200 }) };
-export const createAdminClient = () => { throw new Error("테스트에서 Supabase 를 부르면 안 된다"); };
+export const createAdminClient = () => {
+  // 후보 수집(GET dry-run) 테스트만 globalThis.__fakeSupabase 로 가짜 DB 를 꽂는다.
+  if (globalThis.__fakeSupabase) return globalThis.__fakeSupabase;
+  throw new Error("테스트에서 Supabase 를 부르면 안 된다");
+};
 export const unsubscribeToken = () => "stub-token";
 export const normalizeEmailAlias = (email) => String(email).trim().toLowerCase();
+export const REPLY_TO = "reply@example.com";
 export default {};
 `)}`;
 
@@ -786,4 +791,120 @@ test("발송 접수 실패(reject)는 재시도되고 5회 실제 도달 후 포
   assert.equal(world.mailer.calls, MAX_MAIL_DISPATCHES, "실제 도달 5회에서 포기");
   assert.equal(world.markers.get("u1"), null);
   assertInvariants(world);
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// H. 후보 수집 (GET ?dry=1) — 누구에게 주고 누구를 빼는가 (2026-12-03 추가)
+//    가짜 DB(메모리 테이블 + 필터 체인)로 라우트의 수집 단계를 그대로 돌린다.
+//    dry-run 은 지급·메일 없이 수집 결과만 돌려주므로 실제 실행과 같은 판정을 본다.
+// ═════════════════════════════════════════════════════════════════════════════
+function makeFakeDb(tables, { confirmed = new Set(), failTable = null } = {}) {
+  function from(table) {
+    const filters = [];
+    let range = null;
+    let limit = null;
+    let single = false;
+    const b = {
+      select: () => b,
+      eq: (c, v) => (filters.push((r) => r[c] === v), b),
+      gt: (c, v) => (filters.push((r) => r[c] > v), b),
+      gte: (c, v) => (filters.push((r) => r[c] >= v), b),
+      lt: (c, v) => (filters.push((r) => r[c] < v), b),
+      in: (c, vs) => (filters.push((r) => vs.includes(r[c])), b),
+      not: (c, op, v) => {
+        assert.ok(op === "is" && v === null, "가짜 DB 는 not(col, 'is', null)만 지원");
+        filters.push((r) => r[c] != null);
+        return b;
+      },
+      order: () => b,
+      range: (lo, hi) => ((range = [lo, hi]), b),
+      limit: (n) => ((limit = n), b),
+      maybeSingle: () => ((single = true), b),
+      then(resolve, reject) {
+        if (failTable === table) {
+          return Promise.resolve({ data: null, error: { message: `${table} 조회 실패(주입)` } }).then(resolve, reject);
+        }
+        let rows = (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+        if (range) rows = rows.slice(range[0], range[1] + 1);
+        if (limit !== null) rows = rows.slice(0, limit);
+        const data = single ? rows[0] ?? null : rows;
+        return Promise.resolve({ data, error: null }).then(resolve, reject);
+      },
+    };
+    return b;
+  }
+  return {
+    from,
+    auth: {
+      admin: {
+        getUserById: async (id) => ({
+          data: { user: { id, email_confirmed_at: confirmed.has(id) ? "2026-11-01T00:00:00Z" : null } },
+          error: null,
+        }),
+      },
+    },
+  };
+}
+
+function regrantWorld({ failTable = null } = {}) {
+  const expired = new Date(Date.now() - DAY_MS).toISOString(); // 어제 만료 → 30일 창 안
+  const profile = (id) => ({
+    id,
+    email: `${id}@example.com`,
+    credits: 38,
+    expires_at: expired,
+    marketing_opt_in: true,
+    regrant_mail_due: null,
+  });
+  const ids = ["free", "paid", "promo_only", "refunded", "paid_granted"];
+  const tables = {
+    promo_codes: [{ id: "re", code: "re_earlybird", credits: 15, validity_days: 7, is_active: false }],
+    profiles: ids.map(profile),
+    promo_redemptions: [
+      { promo_code_id: "re", user_id: "paid_granted", normalized_email: "paid_granted@example.com" },
+    ],
+    payments: [
+      { user_id: "paid", amount: 19900, status: "completed" },
+      { user_id: "promo_only", amount: 0, status: "completed" }, // 프로모·제보 보상은 결제 아님
+      { user_id: "refunded", amount: 19900, status: "refunded" }, // 전액 환불 = 유료 이력 아님
+      { user_id: "paid_granted", amount: 19900, status: "completed" },
+    ],
+  };
+  return makeFakeDb(tables, { confirmed: new Set(ids), failTable });
+}
+
+async function dryRunWith(db) {
+  process.env.CRON_SECRET = "test-secret";
+  globalThis.__fakeSupabase = db;
+  try {
+    return await R.GET({
+      headers: { get: (k) => (k.toLowerCase() === "authorization" ? "Bearer test-secret" : null) },
+      nextUrl: { searchParams: new URLSearchParams("dry=1") },
+    });
+  } finally {
+    globalThis.__fakeSupabase = null;
+  }
+}
+
+test("결제 이력(완료·금액>0)이 있는 계정은 재지급 대상에서 빠진다 (2026-12-03)", async () => {
+  const res = await dryRunWith(regrantWorld());
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const byId = Object.fromEntries(res.body.recipients.map((r) => [r.email.split("@")[0], r]));
+
+  assert.equal(byId.paid.grant, false);
+  assert.equal(byId.paid.skip, "paid_user");
+  assert.equal(byId.paid.mail, false, "빠진 결제자에게 메일도 없다");
+
+  assert.equal(byId.free.grant, true, "결제 이력 없는 계정은 그대로 지급");
+  assert.equal(byId.promo_only.grant, true, "amount=0(프로모·보상) 기록만 있으면 결제자가 아니다");
+  assert.equal(byId.refunded.grant, true, "전액 환불(status=refunded)만 있으면 결제자가 아니다");
+  assert.equal(byId.paid_granted.skip, "already_granted", "이미 받은 계정은 기존 사유가 우선");
+
+  assert.equal(res.body.grantCount, 3);
+});
+
+test("결제 이력 조회가 실패하면 아무에게도 지급하지 않는다 (fail-closed)", async () => {
+  const res = await dryRunWith(regrantWorld({ failTable: "payments" }));
+  assert.equal(res.status, 500);
+  assert.match(res.body.error, /payments 조회 실패/);
 });
