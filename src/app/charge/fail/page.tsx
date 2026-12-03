@@ -33,12 +33,43 @@ function PendingInner() {
   );
 }
 
+// 카드 승인은 됐는데 크레딧 지급이 실패했을 때(return 라우트의 GRANT_PENDING). 돈은 나갔으므로
+// '청구되지 않았다'·[다시 시도하기]를 보이면 이중 결제로 이어진다(2026-12-03 묶음 S 리뷰 M-3).
+// 지급은 웹훅 재전송이 다시 시도하고, 관리자에게 'grant_failed' 경보가 간다.
+function GrantPendingInner() {
+  return (
+    <main className="min-h-screen bg-zinc-50 flex items-center justify-center px-6">
+      <div className="card rounded-2xl bg-white p-10 max-w-md w-full text-center">
+        <div className="text-4xl mb-4" aria-hidden>
+          ⏳
+        </div>
+        <h1 className="text-xl font-bold mb-2">결제는 완료됐어요</h1>
+        <p className="text-sm text-zinc-600 mb-1">
+          크레딧을 넣는 중에 문제가 생겨 조금 늦어지고 있어요.
+        </p>
+        <p className="text-xs text-zinc-400 mb-6">
+          보통 몇 분 안에 자동으로 들어오고, 저희에게도 알림이 와서 확인하고 있어요.
+          중복 결제를 막기 위해 다시 결제하지 마시고, 10분이 지나도 크레딧이 들어오지
+          않으면 aimathocr.official@gmail.com 으로 알려 주세요.
+        </p>
+        <a
+          href="/dashboard"
+          className="btn-primary px-5 py-2.5 rounded-lg text-sm inline-block"
+        >
+          마이페이지에서 크레딧 확인
+        </a>
+      </div>
+    </main>
+  );
+}
+
 function FailInner() {
   const sp = useSearchParams();
   const message = sp.get("message") ?? "결제가 완료되지 않았습니다.";
   const code = sp.get("code");
 
   if (code === "APPROVAL_PENDING") return <PendingInner />;
+  if (code === "GRANT_PENDING") return <GrantPendingInner />;
 
   return (
     <main className="min-h-screen bg-zinc-50 flex items-center justify-center px-6">

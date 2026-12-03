@@ -7,6 +7,7 @@ import {
   recordGrantFailure,
 } from "@/lib/payment-recovery";
 import { nicepayConfigured, verifyWebhookSignature } from "@/lib/nicepay";
+import { escapeHtml } from "@/lib/provider-outage";
 
 // 나이스페이 웹훅(URL 통보) — return 승인의 안전망 + 가상계좌 입금 통보.
 //
@@ -153,14 +154,16 @@ async function recordCancelEvent(
   }
 
   if (stored && isNew) {
+    // 서명 검증을 통과한 값이지만 메일 HTML에 넣는 값은 모두 이스케이프한다(묶음 S 리뷰 m-2).
+    const h = (v: unknown) => escapeHtml(String(v));
     await sendAdminAlert(
       `[MathOCR 결제] 취소 웹훅 수신 (${status}) — 수동 확인 필요`,
       `<p>나이스페이에서 결제 <strong>취소 통보</strong>를 받았습니다.</p>
-<p>주문: <strong>${orderId ?? "(없음)"}</strong><br/>거래(tid): ${tid}<br/>
-취소 거래키: ${cancelledTid ?? "(없음)"}<br/>
-원결제금액: ${amount}원<br/>
-이번 취소액: ${cancelledAmount ?? "(응답에 없음 — 전액취소로 추정)"}원<br/>
-취소 후 잔액: ${balanceAmt ?? "(없음)"}원<br/>유형: ${status}</p>
+<p>주문: <strong>${h(orderId ?? "(없음)")}</strong><br/>거래(tid): ${h(tid)}<br/>
+취소 거래키: ${h(cancelledTid ?? "(없음)")}<br/>
+원결제금액: ${h(amount)}원<br/>
+이번 취소액: ${h(cancelledAmount ?? "(응답에 없음 — 전액취소로 추정)")}원<br/>
+취소 후 잔액: ${h(balanceAmt ?? "(없음)")}원<br/>유형: ${h(status)}</p>
 <p>크레딧 <strong>자동 회수는 하지 않습니다</strong> — 관리자 페이지에서 해당 사용자의
 크레딧·결제 내역을 확인해 수동으로 정리하세요. 원문은 payment_events 테이블에 저장돼 있습니다.</p>`
     );

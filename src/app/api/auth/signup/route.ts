@@ -113,6 +113,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // 본문이 JSON `null`·배열·숫자면 구조 분해에서 예외 → 500 이 나던 것을 빈 객체로(묶음 S 리뷰 m-5)
+  const rawBody: unknown = await request.json().catch(() => null);
+  const body: SignupBody =
+    rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+      ? (rawBody as SignupBody)
+      : {};
   const {
     email,
     password,
@@ -124,7 +130,7 @@ export async function POST(request: NextRequest) {
     utm_source,
     utm_medium,
     utm_campaign,
-  }: SignupBody = await request.json().catch(() => ({}));
+  } = body;
 
   const marketingOptIn = marketing_opt_in === true;
 

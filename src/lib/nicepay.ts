@@ -101,7 +101,29 @@ export async function approvePayment(
         signal: AbortSignal.timeout(APPROVE_TIMEOUT_MS),
       }
     );
-    return (await res.json().catch(() => null)) as NicePayment;
+    // 응답을 글자로 먼저 받아 해석한다 — 게이트웨이 502/504 HTML이나 resultCode 없는 5xx JSON은
+    // 승인 여부를 알 수 없는 응답이라 '실패(청구 안 됨)'가 아니라 null(결과 모름)로 돌려준다.
+    // 사후 원인 분석용으로 상태 코드와 본문 앞부분을 남긴다(2026-12-03 묶음 S 리뷰 m-1).
+    const rawText = await res.text();
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = null;
+    }
+    const isObject =
+      !!parsed && typeof parsed === "object" && !Array.isArray(parsed);
+    const hasResultCode =
+      isObject && typeof (parsed as { resultCode?: unknown }).resultCode === "string";
+    if (!isObject || (res.status >= 500 && !hasResultCode)) {
+      console.error("[nicepay] approve response unreadable (result unknown)", {
+        tid,
+        status: res.status,
+        body: rawText.slice(0, 200),
+      });
+      return null;
+    }
+    return parsed as NicePayment;
   } catch (error) {
     console.error("[nicepay] approve request failed (result unknown)", {
       tid,

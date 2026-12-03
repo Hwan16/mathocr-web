@@ -5,6 +5,7 @@ import { sendAdminAlert } from "@/lib/admin-alert";
 import { escapeHtml } from "@/lib/provider-outage";
 import { isPaymentsKilled } from "@/lib/service-flags";
 import {
+  recordApprovalPendingEvent,
   recordApprovedEvent,
   recordGrantFailure,
 } from "@/lib/payment-recovery";
@@ -22,6 +23,15 @@ import {
 // 세션에 의존하지 않는다: 지급 대상은 orderId에 인코딩된 userId로 결정한다(웹훅과 동일).
 // 브라우저 최상위 내비게이션 응답이므로 실패도 JSON이 아니라 fail 페이지로 보낸다.
 // 지급 단계에서 일시 오류가 나도 웹훅(승인 통보)이 안전망으로 재지급을 시도한다.
+
+// 최악 경로: 승인 API 25초 제한 + 승인 불명 기록(5초) + 관리자 메일(8초) ≈ 38초.
+// 플랫폼 기본 제한에 먼저 끊기면 '확인 중' 화면·관리자 메일이 둘 다 사라지므로 명시한다
+// (2026-12-03 묶음 S 리뷰 M-1).
+export const maxDuration = 60;
+
+// 승인은 됐는데 크레딧 지급이 실패한 경우 — fail 페이지가 '청구되지 않았다'·[다시 시도하기]
+// 대신 '결제는 완료' 안내를 띄우게 하는 코드(묶음 S 리뷰 M-3).
+const GRANT_PENDING = "GRANT_PENDING";
 
 function redirectTo(
   request: NextRequest,
@@ -118,6 +128,11 @@ export async function POST(request: NextRequest) {
     // '청구되지 않았다'고 안내하지 않는다. 승인이 됐다면 나이스 웹훅이 크레딧을 지급한다.
     // 회원이 [다시 시도]로 이중 결제하지 않게 '확인 중' 화면으로 보낸다(2026-12-03 점검 M3).
     console.error(`[payments/nice/return] 승인 결과 불명: order=${orderId} tid=${tid}`);
+    // 메일보다 먼저 DB에 흔적을 남긴다 — 메일이 유실돼도 tid로 추적 가능(fail-open).
+    await recordApprovalPendingEvent(
+      { tid, orderId, amount: parsed.plan.price },
+      parsed.plan
+    );
     await sendAdminAlert(
       "[MathOCR 결제] 승인 결과 확인 필요 — 나이스 응답 없음",
       `<p>결제 승인 요청에 나이스가 제때 답하지 않아 결과를 모릅니다.</p>
@@ -180,7 +195,8 @@ export async function POST(request: NextRequest) {
     await recordGrantFailure("nice_return", orderInfo, error.message, parsed.plan);
     return fail(
       request,
-      "결제는 완료됐으나 크레딧 지급 처리 중 오류가 발생했습니다. 잠시 후 자동으로 재처리됩니다."
+      "결제는 완료됐으나 크레딧 지급 처리 중 오류가 발생했습니다. 잠시 후 자동으로 재처리됩니다.",
+      GRANT_PENDING
     );
   }
 
@@ -198,7 +214,8 @@ export async function POST(request: NextRequest) {
     );
     return fail(
       request,
-      "결제는 완료됐으나 크레딧 지급에 실패했습니다. 문의해주세요."
+      "결제는 완료됐으나 크레딧 지급에 실패했습니다. 문의해주세요.",
+      GRANT_PENDING
     );
   }
 

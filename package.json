@@ -12,7 +12,8 @@
     "test:ocr": "node --experimental-strip-types --test src/lib/ocr-claude.test.ts",
     "test:ai": "node --experimental-strip-types --test src/lib/ai-solution.test.ts src/lib/explain-postfix.test.ts",
     "test:latex": "node --experimental-strip-types --test src/lib/latex-to-hwp.test.ts",
-    "test:filebox": "node --experimental-strip-types --test src/lib/file-box.test.ts"
+    "test:filebox": "node --experimental-strip-types --test src/lib/file-box.test.ts",
+    "test:nicepay": "node --experimental-strip-types --test src/lib/nicepay.test.ts"
   },
   "keywords": [],
   "author": "",

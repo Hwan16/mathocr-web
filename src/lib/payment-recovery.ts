@@ -102,6 +102,27 @@ export async function recordApprovedEvent(
   }
 }
 
+// 승인 결과 불명 기록 — return 라우트에서 승인 API가 답하지 않았을 때(시간 초과·연결 끊김·
+// 응답 해석 불가). 관리자 메일이 유실돼도 DB에 tid·주문·플랜 흔적이 남도록 한다
+// (2026-12-03 묶음 S 리뷰 M-2). 'approved'가 아니므로 관리자 재지급 대상 조회
+// (event_type in approved·grant_failed)에는 섞이지 않는다 — 실제 승인 여부는 나이스에서 확인.
+export async function recordApprovalPendingEvent(
+  info: OrderInfo,
+  plan: Plan
+): Promise<void> {
+  try {
+    await upsertEvent(`${info.tid}:approval_pending`, "approval_pending", info, {
+      source: "nice_return",
+      plan_snapshot: toPlanSnapshot(plan),
+    });
+  } catch (e) {
+    console.warn(
+      "[payment-recovery] approval_pending 이벤트 기록 실패 (흐름은 계속):",
+      e instanceof Error ? e.message : String(e)
+    );
+  }
+}
+
 // grant_failed 경보 메일 발송 + 성공 시 raw.alert_sent_at 마킹.
 // 마킹 실패는 무시한다(다음 재시도에서 메일이 한 번 더 갈 뿐 — 누락보다 낫다).
 async function sendGrantFailureAlert(
