@@ -30,6 +30,9 @@ function SignupForm() {
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [promoCode, setPromoCode] = useState("");
+  // 프로모션 코드 칸은 기본으로 접어 둔다 — 열린 빈 칸이 '코드가 있어야 하나' 하는
+  // 쿠폰 찾기 이탈을 부를 수 있어서(2026-12-03, 성장 제안 판정). 누르면 펼친다.
+  const [promoOpen, setPromoOpen] = useState(false);
   const [promoStatus, setPromoStatus] = useState<
     "idle" | "checking" | "valid" | "invalid" | "error"
   >("idle");
@@ -439,13 +442,26 @@ function SignupForm() {
               />
             </div>
 
+            {!promoOpen ? (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setPromoOpen(true)}
+                  className="text-sm text-zinc-500 underline underline-offset-2 hover:text-zinc-800 transition-colors"
+                >
+                  프로모션 코드가 있나요?
+                </button>
+              </div>
+            ) : (
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1.5">
+              <label htmlFor="promo-code" className="block text-sm font-medium text-zinc-700 mb-1.5">
                 프로모션 코드 (선택)
               </label>
               <div className="flex gap-2">
                 <input
+                  id="promo-code"
                   type="text"
+                  autoFocus
                   value={promoCode}
                   onChange={(e) => {
                     setPromoCode(e.target.value);
@@ -494,6 +510,7 @@ function SignupForm() {
                 </p>
               )}
             </div>
+            )}
 
             {/* 약관 동의 (이용약관 / 개인정보 수집·이용을 각각 구분하여 받음) */}
             <div className="space-y-2.5 rounded-lg border border-zinc-200 p-4">

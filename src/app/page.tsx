@@ -123,14 +123,15 @@ export default function Home() {
           </nav>
 
           <div className="flex items-center gap-2 md:gap-3 ml-auto shrink-0">
-            {/* PC 전용 기능이라 모바일(md 미만)에서는 숨긴다 */}
+            {/* PC 전용 기능이라 모바일(md 미만)에서는 숨긴다.
+                홈에서 /report로 가는 유일한 입구라 없애지 않고, 처음 온 방문자에게 불안을 주지 않게
+                빨간 경고 버튼 → 차분한 글자 링크로 바꿨다(2026-12-03, 성장 제안 판정). */}
             <a
               href="/report"
               onClick={() => trackEvent("nav_click", { label: "report_header" })}
-              className="hidden lg:inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2.5 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition-colors whitespace-nowrap"
+              className="hidden lg:inline-flex items-center text-sm text-zinc-500 px-2 py-2.5 hover:text-zinc-900 transition-colors whitespace-nowrap"
             >
-              <span aria-hidden>⚠</span>
-              변환이 안됐나요?
+              오류 신고
             </a>
             {isLoggedIn ? (
               <a href="/dashboard" className="btn-primary text-sm px-3.5 py-2 md:px-5 md:py-2.5 rounded-lg whitespace-nowrap">
@@ -264,11 +265,10 @@ export default function Home() {
                   {/* v2.2.0 자동 인식 — 앱 툴바와 동일 위치·그라데이션 (기능 섹션에서 상세 소개) */}
                   <span className="ml-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-br from-[#7C3AED] to-[#8B5CF6] text-white text-[10px] font-semibold">✨ 자동 인식</span>
                   <span className="ml-1.5 px-2 py-1 border border-zinc-200 rounded-md text-[10px] text-zinc-600">설정</span>
-                  {/* 계정 칩: 이메일 · 크레딧 pill · 유효기간 */}
+                  {/* 계정 칩: 이메일 · 크레딧 pill. 고정 날짜(유효기간)는 시간이 지나면 '지난 날짜'로 보여 뺐다(2026-12-03) */}
                   <div className="ml-auto flex items-center gap-1.5 bg-zinc-100 rounded-full pl-2.5 pr-1.5 py-[3px]">
                     <span className="text-[10px] font-medium text-zinc-700">teacher@naver.com</span>
                     <span className="text-[10px] bg-[var(--accent)] text-white font-semibold rounded-full px-2 py-[1px]">크레딧 105</span>
-                    <span className="hidden 2xl:inline text-[10px] text-zinc-500 pr-1">유효기간: 2026. 11. 30</span>
                   </div>
                 </div>
                 {/* 본문: PDF 뷰 + 우측 패널 */}
@@ -970,8 +970,8 @@ export default function Home() {
                     />
                     {plan.credits} 크레딧 충전
                   </li>
-                  {plan.validityDays > 30 ? (
-                    // Starter(30일)보다 긴 유효기간(Basic 60·Pro 180)은 박스로 별도 강조.
+                  {plan.validityDays > PLANS[0].validityDays ? (
+                    // Starter보다 긴 유효기간(Basic·Pro)은 박스로 별도 강조.
                     // "Starter의 N배"는 실재하는 우리 플랜끼리의 비교라 LA-01 원칙에 부합
                     <li
                       className="-mx-3 flex items-start gap-2.5 rounded-lg border px-3 py-2"
@@ -994,7 +994,7 @@ export default function Home() {
                           className="ml-2 inline-block align-[2px] text-[11px] font-bold px-2 py-0.5 rounded-full text-white"
                           style={{ backgroundColor: plan.color }}
                         >
-                          Starter의 {plan.validityDays / 30}배
+                          Starter의 {Math.floor(plan.validityDays / PLANS[0].validityDays)}배
                         </span>
                         <span className="block text-[13px] text-zinc-500 mt-0.5">
                           재충전 시 함께 연장

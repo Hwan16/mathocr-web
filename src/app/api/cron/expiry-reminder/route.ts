@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { unsubscribeToken } from "@/lib/unsubscribe";
 import { REPLY_TO } from "@/lib/mail";
+import { PLANS } from "@/lib/plans";
 
 // 크레딧 만료 임박 안내 (F9) — vercel.json cron이 매일 1회(00:00 UTC) 호출한다.
 //
@@ -124,8 +125,8 @@ ${factsHtml(credits, dateStr)}
     <p style="margin:0;font-size:14px;color:#3f3f46;">
       만료 <strong>전에</strong> 크레딧을 새로 충전하시면, 지금 남아 있는
       크레딧도 사라지지 않고 <strong>새로 충전한 크레딧의 유효기간까지 함께
-      연장</strong>됩니다. 예를 들어 오늘 30일 플랜을 충전하면, 기존 크레딧도
-      오늘부터 30일 뒤까지 그대로 사용하실 수 있습니다.
+      연장</strong>됩니다. 예를 들어 오늘 ${PLANS[0].validityDays}일 플랜을 충전하면, 기존 크레딧도
+      오늘부터 ${PLANS[0].validityDays}일 뒤까지 그대로 사용하실 수 있습니다.
     </p>
   </div>
   <a href="${CHARGE_URL}"

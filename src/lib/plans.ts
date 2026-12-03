@@ -16,16 +16,18 @@ import { AI_SOLUTION_PROMO_PRICE, AI_SOLUTION_REGULAR_PRICE, isAiSolutionPromoAc
 // featured: 추천 카드(테두리·추천 뱃지·채운 구매 버튼). 2026-07-21 Basic→Pro 이동
 //   (단가 최저·유효기간 최장으로 추천 근거가 가장 강한 플랜이라 사용자 결정).
 // validityDays: 2026-07-25 개편 — Starter 30 유지, Basic 30→60, Pro 60→180.
-//   경쟁사(PLANA 365일·일타조교 무기한) 대비 30일 소멸이 최대 약점이라는 가격
-//   분석에 따른 사용자 결정. 소급 적용 없음 — 만료일은 지급 시점에 DB에 저장되므로
-//   기존 보유 크레딧의 만료일은 그대로다(연장하려면 관리자에서 수동 조정).
+//   2026-12-03 개편(D-062) — Starter 30→90, Basic 60→180, Pro 180→365.
+//   경쟁사(타이퍼랩 1년·일타조교 무기한) 대비 짧은 소멸 기간이 약점이라는 판단에 따른
+//   사용자 결정. 만료일은 지급 시점에 DB에 저장되므로 이 값은 새 결제부터 적용된다.
+//   기존 결제 회원의 연장은 D-062의 1회성 조정으로 따로 했다.
+//   ⚠️ 약관 본문에는 일수가 없다(제6조 '결제 화면 등에 표시') — 일수는 여기 하나만 바꾸면 된다.
 export const PLANS = [
   {
     id: "starter",
     name: "Starter",
     credits: 100,
     price: 19900,
-    validityDays: 30,
+    validityDays: 90,
     perUnit: 199,
     savePctVsStarter: null,
     featured: false,
@@ -37,7 +39,7 @@ export const PLANS = [
     name: "Basic",
     credits: 200,
     price: 34900,
-    validityDays: 60,
+    validityDays: 180,
     perUnit: 175,
     savePctVsStarter: 12,
     featured: false,
@@ -49,7 +51,7 @@ export const PLANS = [
     name: "Pro",
     credits: 500,
     price: 69900,
-    validityDays: 180,
+    validityDays: 365,
     perUnit: 140,
     savePctVsStarter: 29,
     featured: true,

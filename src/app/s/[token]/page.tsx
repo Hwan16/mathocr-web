@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isExpired, isShareToken } from "@/lib/file-box";
 import { formatMonthDay } from "@/lib/file-box-types";
 import Wordmark from "@/components/Wordmark";
+import { SIGNUP_FREE_CREDITS } from "@/lib/plans";
 
 // 카카오톡 '받기 링크'(D-054) — 받은 사람이 로그인 없이 한글 파일을 받는 화면.
 // 보낸 사람 정보(이메일 등)는 보여 주지 않는다. 검색엔진에 올리지 않는다.
@@ -64,12 +65,24 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
           </>
         )}
       </div>
-      <p className="mt-8 text-xs text-zinc-400">
-        <a href="/" className="underline underline-offset-2 hover:text-zinc-600">
-          AI MathOCR
-        </a>{" "}
-        — 사진·PDF 수학 시험지를 한글 파일로 바꿔 주는 프로그램
-      </p>
+      {/* 받은 사람에게 서비스 소개 한 줄(2026-12-03, 성장 제안 판정). 받는 사람이 누구인지(동료·학생)
+          단정하지 않는다. 이 화면은 추적을 싣지 않으므로 유입은 홈 링크의 utm으로만 센다 —
+          utm에는 토큰을 넣지 않고, Referer는 위 metadata의 no-referrer로 막혀 있다. */}
+      <div className="mt-6 w-full max-w-md rounded-xl border border-zinc-200 bg-white px-5 py-4">
+        <p className="text-sm font-semibold text-zinc-900">
+          {file ? "이 파일은 AI MathOCR로 만들었어요" : "AI MathOCR"}
+        </p>
+        <p className="mt-1 text-sm leading-relaxed text-zinc-600">
+          사진·PDF 수학 시험지를 수식까지 고칠 수 있는 한글 파일로 바꿔 줘요. 가입하면{" "}
+          {SIGNUP_FREE_CREDITS}문제를 무료로 써 볼 수 있어요.
+        </p>
+        <a
+          href="/?utm_source=filebox_share&utm_medium=referral&utm_campaign=share_page"
+          className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)] hover:underline underline-offset-2"
+        >
+          AI MathOCR 둘러보기 →
+        </a>
+      </div>
     </main>
   );
 }
