@@ -9,6 +9,10 @@ import {
 import { nicepayConfigured, verifyWebhookSignature } from "@/lib/nicepay";
 import { escapeHtml } from "@/lib/provider-outage";
 
+// 지급 실패 경로 최악 지연(승인 기록 5초 + 지급 + 실패 기록·경보 메일·마킹 ≈ 18초)이
+// 플랫폼 기본 제한에 끊기지 않게 return 라우트와 같은 값으로 둔다(묶음 S 재검토 S-3).
+export const maxDuration = 60;
+
 // 나이스페이 웹훅(URL 통보) — return 승인의 안전망 + 가상계좌 입금 통보.
 //
 // 신뢰 모델: 페이로드는 위조될 수 있으므로 signature(hex sha256(tid+amount+ediDate+시크릿키))

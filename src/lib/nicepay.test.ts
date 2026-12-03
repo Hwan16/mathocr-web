@@ -49,6 +49,27 @@ test("resultCode 없는 5xx JSON은 결과 모름(null)", async () => {
   assert.equal(await approvePayment("t1", 19900), null);
 });
 
+test("resultCode 없는 408·2xx JSON은 결과 모름(null)", async () => {
+  fakeFetch(408, JSON.stringify({ error: "request timeout" }));
+  assert.equal(await approvePayment("t1", 19900), null);
+  fakeFetch(200, "{}");
+  assert.equal(await approvePayment("t1", 19900), null);
+});
+
+test("resultCode 없는 그 밖의 4xx는 승인 전 거절(객체 그대로, 경고 로그)", async () => {
+  fakeFetch(401, JSON.stringify({ error: "unauthorized" }));
+  const warns: unknown[] = [];
+  const realWarn = console.warn;
+  console.warn = (...a: unknown[]) => void warns.push(a);
+  try {
+    const r = await approvePayment("t1", 19900);
+    assert.ok(r && r.resultCode === undefined);
+    assert.equal(warns.length, 1);
+  } finally {
+    console.warn = realWarn;
+  }
+});
+
 test("JSON이 객체가 아니면(null·배열) 결과 모름(null)", async () => {
   fakeFetch(200, "null");
   assert.equal(await approvePayment("t1", 19900), null);

@@ -970,9 +970,10 @@ export default function Home() {
                     />
                     {plan.credits} 크레딧 충전
                   </li>
-                  {plan.validityDays > PLANS[0].validityDays ? (
-                    // Starter보다 긴 유효기간(Basic·Pro)은 박스로 별도 강조.
-                    // "Starter의 N배"는 실재하는 우리 플랜끼리의 비교라 LA-01 원칙에 부합
+                  {plan.validityDays >= PLANS[0].validityDays * 2 ? (
+                    // Starter보다 2배 이상 긴 유효기간(Basic·Pro)은 박스로 별도 강조.
+                    // "Starter의 N배"는 실재하는 우리 플랜끼리의 비교라 LA-01 원칙에 부합.
+                    // 2배 미만이면 'Starter의 1배'가 되므로 강조하지 않는다(재검토 S-5).
                     <li
                       className="-mx-3 flex items-start gap-2.5 rounded-lg border px-3 py-2"
                       style={{

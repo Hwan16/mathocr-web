@@ -30,7 +30,9 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
 
   return (
     <main className="min-h-screen bg-zinc-50 flex flex-col items-center px-4 py-10">
-      <a href="/" className="flex items-center gap-2 mb-8">
+      {/* rel=noreferrer: metadata no-referrer에 더한 이중 방어 — 일부 인앱 브라우저에서도
+          받기 링크 토큰이 Referer로 새지 않게(묶음 S 재검토 S-4) */}
+      <a href="/" rel="noreferrer" className="flex items-center gap-2 mb-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/mathocr-icon.png" alt="AI MathOCR" width={32} height={32} />
         <Wordmark decorative className="h-[12px] shrink-0 w-auto text-zinc-900" />
@@ -78,6 +80,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         </p>
         <a
           href="/?utm_source=filebox_share&utm_medium=referral&utm_campaign=share_page"
+          rel="noreferrer"
           className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)] hover:underline underline-offset-2"
         >
           AI MathOCR 둘러보기 →

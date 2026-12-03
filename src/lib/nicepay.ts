@@ -115,13 +115,25 @@ export async function approvePayment(
       !!parsed && typeof parsed === "object" && !Array.isArray(parsed);
     const hasResultCode =
       isObject && typeof (parsed as { resultCode?: unknown }).resultCode === "string";
-    if (!isObject || (res.status >= 500 && !hasResultCode)) {
+    // resultCode가 없을 때: 5xx·408(요청 시간 초과)·2xx는 승인 여부를 알 수 없어 null,
+    // 그 밖의 4xx는 승인 단계 전 거절(키 오류 등)이라 '실패'로 두되 원인 로그를 남긴다
+    // (묶음 S 재검토 S-2).
+    const unknownWithoutCode =
+      !hasResultCode && (res.status >= 500 || res.status === 408 || res.ok);
+    if (!isObject || unknownWithoutCode) {
       console.error("[nicepay] approve response unreadable (result unknown)", {
         tid,
         status: res.status,
         body: rawText.slice(0, 200),
       });
       return null;
+    }
+    if (!hasResultCode) {
+      console.warn("[nicepay] approve rejected without resultCode", {
+        tid,
+        status: res.status,
+        body: rawText.slice(0, 200),
+      });
     }
     return parsed as NicePayment;
   } catch (error) {

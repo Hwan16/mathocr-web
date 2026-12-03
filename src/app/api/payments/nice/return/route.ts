@@ -189,15 +189,11 @@ export async function POST(request: NextRequest) {
   });
 
   if (error) {
-    // 결제는 완료 — 지급은 웹훅 재전송이 이어받는다. fail 페이지의 안내 문구가
-    // "결제됐다면 잠시 후 자동 지급" 케이스를 커버한다.
+    // 결제는 완료 — 지급은 웹훅 재전송이 이어받는다. 회원에겐 '결제는 완료됐어요' 화면.
+    // 화면이 읽지 않는 message 쿼리는 붙이지 않는다(APPROVAL_PENDING과 같게, 묶음 S 재검토 S-1).
     console.error("[payments/nice/return] grant 실패:", error.message);
     await recordGrantFailure("nice_return", orderInfo, error.message, parsed.plan);
-    return fail(
-      request,
-      "결제는 완료됐으나 크레딧 지급 처리 중 오류가 발생했습니다. 잠시 후 자동으로 재처리됩니다.",
-      GRANT_PENDING
-    );
+    return redirectTo(request, "/charge/fail", { code: GRANT_PENDING });
   }
 
   const result = data as { success?: boolean; error?: string } | null;
@@ -212,11 +208,7 @@ export async function POST(request: NextRequest) {
       `grant 결과 이상: ${JSON.stringify(result)}`,
       parsed.plan
     );
-    return fail(
-      request,
-      "결제는 완료됐으나 크레딧 지급에 실패했습니다. 문의해주세요.",
-      GRANT_PENDING
-    );
+    return redirectTo(request, "/charge/fail", { code: GRANT_PENDING });
   }
 
   // amount는 성공 페이지의 메타 픽셀 Purchase 이벤트(가치 최적화용)에만 쓰인다 —
