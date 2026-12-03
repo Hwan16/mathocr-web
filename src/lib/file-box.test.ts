@@ -11,6 +11,8 @@ import {
   sanitizeFileName,
   sanitizePreview,
   withDownloadName,
+  looksLikeHangulFile,
+  fetchHeadBytes,
 } from "./file-box.ts";
 import { expiryInfo, formatDay } from "./file-box-types.ts";
 
@@ -130,4 +132,35 @@ test("미리보기 그림 — PNG 서명과 크기 확인", () => {
   assert.equal(decodePreviewPng(Buffer.from("GIF89a....").toString("base64")), null);
   assert.equal(decodePreviewPng(Buffer.alloc(500 * 1024, 1).toString("base64")), null);
   assert.equal(decodePreviewPng(42), null);
+});
+
+test("한/글 파일 머리 — HWP(OLE2)·HWPX(ZIP)만 통과", () => {
+  const hwp = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  const hwpx = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0]);
+  assert.equal(looksLikeHangulFile(hwp), true);
+  assert.equal(looksLikeHangulFile(hwpx), true);
+  assert.equal(looksLikeHangulFile(Uint8Array.from([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0])), false); // exe
+  assert.equal(looksLikeHangulFile(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])), false); // pdf
+  assert.equal(looksLikeHangulFile(Uint8Array.from([0xd0, 0xcf, 0x11])), false); // 잘린 머리
+  assert.equal(looksLikeHangulFile(new Uint8Array(0)), false);
+});
+
+test("앞부분 읽기 — Range 무시하고 전체를 보내도 8바이트만, 실패면 null", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const big = new Uint8Array(1024).fill(7);
+    big.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    globalThis.fetch = (async () => new Response(big, { status: 200 })) as typeof fetch;
+    const head = await fetchHeadBytes("https://example.invalid/x");
+    assert.equal(head?.length, 8);
+    assert.equal(looksLikeHangulFile(head!), true);
+    globalThis.fetch = (async () => new Response(Uint8Array.from([0x50, 0x4b]), { status: 206 })) as typeof fetch;
+    assert.deepEqual(Array.from((await fetchHeadBytes("https://example.invalid/x"))!), [0x50, 0x4b]);
+    globalThis.fetch = (async () => new Response("no", { status: 404 })) as typeof fetch;
+    assert.equal(await fetchHeadBytes("https://example.invalid/x"), null);
+    globalThis.fetch = (async () => { throw new Error("down"); }) as typeof fetch;
+    assert.equal(await fetchHeadBytes("https://example.invalid/x"), null);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

@@ -92,8 +92,12 @@ async function recordCancelEvent(
     typeof event.cancelledTid === "string" ? event.cancelledTid : null;
   const balanceAmt = asStr(event.balanceAmt);
   const cancelledAmount = latestCancelAmount(event.cancels);
-  // 멱등 키: 취소 거래키 우선, 없으면 tid:status
-  const eventKey = cancelledTid ?? `${tid}:${status}`;
+  // 멱등 키: 취소 거래키 우선, 없으면 tid:status — 같은 결제의 두 번째 이후 부분취소가
+  // 첫 번째와 같은 키로 묻히지 않게 취소 차수(cancels 개수)를 붙인다. 첫 취소는 예전 키 그대로라
+  // 재전송 중복 방지가 유지된다(2026-12-03 점검 M3).
+  const cancelCount = Array.isArray(event.cancels) ? event.cancels.length : 0;
+  const eventKey =
+    cancelledTid ?? (cancelCount > 1 ? `${tid}:${status}:${cancelCount}` : `${tid}:${status}`);
 
   const admin = createAdminClient();
 
@@ -248,7 +252,9 @@ export async function POST(request: NextRequest) {
   }
 
   const result = data as { success?: boolean; error?: string } | null;
-  if (result?.success === false && result.error !== "duplicate_transaction") {
+  // return 라우트와 같은 기준 — 성공 표시가 없으면(빈 응답 포함) 지급 확인 실패로 보고 재전송을 받는다
+  // (2026-12-03 점검 M3. grant_plan_credits 는 항상 success 를 돌려주지만 응답이 비는 경우까지 막는다)
+  if (result?.success !== true && result?.error !== "duplicate_transaction") {
     console.error(
       "[payments/nice/webhook] 지급 결과 이상:",
       JSON.stringify(result)

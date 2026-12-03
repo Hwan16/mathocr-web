@@ -133,7 +133,8 @@ export async function POST(request: NextRequest) {
   const utmMedium = utmSource ? normalizeUtm(utm_medium) : null;
   const utmCampaign = utmSource ? normalizeUtm(utm_campaign) : null;
 
-  if (!email || !password) {
+  // 문자열이 아닌 값(객체·숫자)이 오면 아래 메일 검사에서 예외 → 500 이 나던 것을 400 으로(2026-12-03 점검 M4)
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
     return NextResponse.json(
       { error: "이메일과 비밀번호를 입력해주세요." },
       { status: 400 }

@@ -12,10 +12,10 @@ import { usePathname } from "next/navigation";
 // 외부 출처 허용 목록은 next.config.ts 의 CSP 에 함께 있다.
 const PLUGIN_KEY = process.env.NEXT_PUBLIC_CHANNEL_PLUGIN_KEY;
 
-// 카드사 심사 기간에는 심사 대상 화면(충전·약관·방침)을 그대로 둔다.
-// 심사가 끝나면 앞의 세 줄을 빼서 충전 화면에서도 문의할 수 있게 한다.
-// /s = 카카오톡 받기 링크 화면(주소가 비밀 — 채널톡에 페이지 주소를 넘기지 않는다, D-054)
-const HIDDEN_PATH_PREFIXES = ["/charge", "/terms", "/privacy", "/admin", "/internal", "/s"];
+// 숨기는 화면: 관리자·내부 화면, /s = 카카오톡 받기 링크 화면(주소가 비밀 — 채널톡에 페이지
+// 주소를 넘기지 않는다, D-054). 카드사 심사 기간(~2026-11-05)에 숨겼던 충전·약관·방침은
+// 심사가 끝나 다시 보인다 — 결제하다 막힌 회원이 그 자리에서 물어볼 수 있게(2026-12-03).
+const HIDDEN_PATH_PREFIXES = ["/admin", "/internal", "/s"];
 
 type ChannelIOFn = {
   (...args: unknown[]): void;

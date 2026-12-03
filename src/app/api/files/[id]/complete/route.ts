@@ -5,7 +5,9 @@ import {
   FILE_BOX_BUCKET,
   MAX_FILE_BYTES,
   decodePreviewPng,
+  fetchHeadBytes,
   filePath,
+  looksLikeHangulFile,
   previewImagePath,
   sanitizePreview,
 } from "@/lib/file-box";
@@ -63,6 +65,33 @@ export async function POST(
     return NextResponse.json(
       { error: "올린 파일을 확인하지 못했습니다. 다시 올려 주세요." },
       { status: 409 }
+    );
+  }
+
+  // 한/글 파일(HWP·HWPX)인지 앞 8바이트로 확인 — 다른 파일을 .hwp 로 꾸며 받기 링크로 퍼뜨리지
+  // 못하게(2026-12-03 점검 C2). 저장소를 읽지 못한 경우(일시 장애)는 보관을 막지 않는다 —
+  // 꾸민 파일이 읽기 실패를 일부러 만들 수는 없으므로, 회원 보관이 일시 장애로 실패하지 않게 한다.
+  const { data: headUrl } = await storage.createSignedUrl(filePath(user.id, id), 60);
+  const head = headUrl ? await fetchHeadBytes(headUrl.signedUrl) : null;
+  if (!head) {
+    console.warn("[files:complete] head check skipped (storage unreadable)", { user_id: user.id, file_id: id });
+  } else if (!looksLikeHangulFile(head)) {
+    console.warn("[files:complete] not a hangul file — removed", {
+      user_id: user.id,
+      file_id: id,
+      head: Buffer.from(head).toString("hex"),
+    });
+    await storage.remove([filePath(user.id, id)]);
+    const now = new Date().toISOString();
+    await admin
+      .from("stored_files")
+      .update({ deleted_at: now, file_deleted_at: now })
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .is("uploaded_at", null);
+    return NextResponse.json(
+      { error: "한글 파일이 아니어서 보관하지 않았습니다." },
+      { status: 422 }
     );
   }
 

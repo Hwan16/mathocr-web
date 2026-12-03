@@ -9,6 +9,9 @@ import { FILE_BOX_BUCKET, clientIp, filePath, isExpired, isShareToken, withDownl
 
 export const dynamic = "force-dynamic";
 
+const SHARE_DAILY_DOWNLOADS_PER_LINK = 200;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export async function GET(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const back = new URL(`/s/${encodeURIComponent(token)}`, request.nextUrl.origin);
@@ -32,6 +35,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     .maybeSingle();
   if (!row || !row.uploaded_at || row.deleted_at || row.file_deleted_at || isExpired(row.expires_at)) {
     return NextResponse.redirect(back, 303);
+  }
+
+  // 링크 하나당 하루 받기 상한 — IP 를 바꿔 가며 같은 링크를 수없이 받아 저장소 전송량을
+  // 소진하지 못하게(2026-12-03 점검 C2). 반 학생 전원이 몇 번씩 받아도 남는 수준.
+  const perLink = await checkRateLimit(`share-dl-token:${row.id}`, SHARE_DAILY_DOWNLOADS_PER_LINK, DAY_MS);
+  if (!perLink.allowed) {
+    return NextResponse.json(
+      { error: "이 링크는 오늘 받을 수 있는 횟수를 넘었습니다. 내일 다시 받아 주세요." },
+      { status: 429, headers: { "Retry-After": String(perLink.retryAfter) } }
+    );
   }
 
   const { data, error } = await admin.storage

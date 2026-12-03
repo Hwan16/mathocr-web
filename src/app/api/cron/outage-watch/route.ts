@@ -9,6 +9,8 @@ import {
   clearProviderOutage,
   fetchStoppedConversionLogs,
   getProviderOutage,
+  markRecoveredAlertSent,
+  recoveredAlertAllowed,
 } from "@/lib/provider-outage-store";
 
 // 제공사(Claude) 장애 복구 확인 cron — vercel.json 에서 10분마다 (D-059, 2026-11-14).
@@ -86,6 +88,12 @@ export async function GET(req: NextRequest) {
   let eligible = 0;
   let truncated = false;
   if (latest.alerted) {
+    // 정상화 메일은 1시간에 1통 — 막히면 기록을 지우지 않고 다음 실행(10분 뒤)에 다시 본다.
+    // 장애 기록이 계속 새로 생겨도 관리자 메일이 10분마다 쌓이지 않게(2026-12-03 점검 C1).
+    if (!(await recoveredAlertAllowed())) {
+      console.warn("[outage-watch] recovered — alert throttled, will retry", { since: latest.since });
+      return NextResponse.json({ active: true, recovered: true, alert_throttled: true, since: latest.since });
+    }
     const result = await fetchStoppedConversionLogs(latest.since, recoveredAt.toISOString());
     if (result.error) console.error("[outage-watch] error_logs query failed", { error: result.error });
     truncated = result.truncated;
@@ -105,6 +113,7 @@ export async function GET(req: NextRequest) {
       console.error("[outage-watch] recovered but admin alert failed — will retry", { since: latest.since });
       return NextResponse.json({ active: true, recovered: true, alert_failed: true, since: latest.since });
     }
+    await markRecoveredAlertSent();
   }
   await clearProviderOutage();
 

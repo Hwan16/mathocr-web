@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseOrderId } from "@/lib/payments";
+import { sendAdminAlert } from "@/lib/admin-alert";
+import { escapeHtml } from "@/lib/provider-outage";
 import { isPaymentsKilled } from "@/lib/service-flags";
 import {
   recordApprovedEvent,
@@ -111,8 +113,21 @@ export async function POST(request: NextRequest) {
 
   // 승인 — 금액은 플랜에서 재계산한 값을 보낸다. 인증 금액과 다르면 나이스가 거절한다.
   const payment = await approvePayment(tid, parsed.plan.price);
+  if (!payment) {
+    // 승인 결과를 모른다(시간 초과·연결 끊김·응답 해석 불가) — 카드 승인이 실제로 됐을 수 있으니
+    // '청구되지 않았다'고 안내하지 않는다. 승인이 됐다면 나이스 웹훅이 크레딧을 지급한다.
+    // 회원이 [다시 시도]로 이중 결제하지 않게 '확인 중' 화면으로 보낸다(2026-12-03 점검 M3).
+    console.error(`[payments/nice/return] 승인 결과 불명: order=${orderId} tid=${tid}`);
+    await sendAdminAlert(
+      "[MathOCR 결제] 승인 결과 확인 필요 — 나이스 응답 없음",
+      `<p>결제 승인 요청에 나이스가 제때 답하지 않아 결과를 모릅니다.</p>
+<p>주문: <strong>${escapeHtml(orderId)}</strong><br/>거래(tid): ${escapeHtml(tid)}<br/>금액: ${parsed.plan.price.toLocaleString()}원</p>
+<p>승인이 됐다면 웹훅(승인 통보)이 자동으로 크레딧을 지급합니다. 10분 뒤 나이스 상점관리자에서
+승인 여부와 관리자 페이지의 지급 여부를 확인하세요. 회원에게는 '결제 확인 중' 화면이 보였습니다.</p>`
+    );
+    return redirectTo(request, "/charge/fail", { code: "APPROVAL_PENDING" });
+  }
   if (
-    !payment ||
     payment.resultCode !== "0000" ||
     payment.status !== "paid" ||
     (typeof payment.amount === "number" &&

@@ -8,7 +8,7 @@
 //
 // 샌드박스: 키가 S1_/S2_로 시작하면 테스트 상점이며, API 호출도
 // sandbox-api.nicepay.co.kr 로 보내야 한다(NICEPAY_API_BASE로 지정).
-import { createHash } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 
 const API_BASE = process.env.NICEPAY_API_BASE ?? "https://api.nicepay.co.kr";
 
@@ -32,6 +32,14 @@ function sha256Hex(input: string): string {
   return createHash("sha256").update(input).digest("hex");
 }
 
+// 서명 비교 — 글자 하나씩 비교하다 멈추는 === 대신 일정 시간 비교(2026-12-03 점검 M3, 위생 차원).
+// 길이가 다르면 바로 false(서명 길이는 비밀이 아니다).
+function safeEqual(expected: string, received: string): boolean {
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(received, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 // 결제창 인증 결과(returnUrl POST)의 위변조 검증
 // signature = hex(sha256(authToken + clientId + amount + secretKey))
 export function verifyAuthSignature(p: {
@@ -41,7 +49,7 @@ export function verifyAuthSignature(p: {
 }): boolean {
   const { clientKey, secretKey } = keys();
   return (
-    sha256Hex(p.authToken + clientKey + p.amount + secretKey) === p.signature
+    safeEqual(sha256Hex(p.authToken + clientKey + p.amount + secretKey), p.signature)
   );
 }
 
@@ -54,7 +62,7 @@ export function verifyWebhookSignature(p: {
   signature: string;
 }): boolean {
   const { secretKey } = keys();
-  return sha256Hex(`${p.tid}${p.amount}${p.ediDate}${secretKey}`) === p.signature;
+  return safeEqual(sha256Hex(`${p.tid}${p.amount}${p.ediDate}${secretKey}`), p.signature);
 }
 
 export type NicePayment = {
@@ -67,22 +75,38 @@ export type NicePayment = {
 } | null;
 
 // 결제 승인 — POST /v1/payments/{tid} (Basic 인증: base64(clientKey:secretKey))
+//
+// null = 승인 결과를 모른다(시간 초과·연결 끊김·응답 해석 불가) — 카드 승인이 실제로 됐을 수도
+// 있으므로 부르는 쪽은 '실패'로 단정하지 말고 '확인 중'으로 안내해야 한다. 승인이 됐다면 나이스
+// 웹훅(승인 통보)이 따로 와서 크레딧을 지급한다(2026-12-03 점검 M3: 시간 제한이 없어 나이스가
+// 응답하지 않으면 함수가 끝까지 붙잡혀 있던 것).
+const APPROVE_TIMEOUT_MS = 25_000;
+
 export async function approvePayment(
   tid: string,
   amount: number
 ): Promise<NicePayment> {
   const { clientKey, secretKey } = keys();
-  const res = await fetch(
-    `${API_BASE}/v1/payments/${encodeURIComponent(tid)}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${clientKey}:${secretKey}`).toString("base64")}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ amount }),
-      cache: "no-store",
-    }
-  );
-  return (await res.json().catch(() => null)) as NicePayment;
+  try {
+    const res = await fetch(
+      `${API_BASE}/v1/payments/${encodeURIComponent(tid)}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${clientKey}:${secretKey}`).toString("base64")}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ amount }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(APPROVE_TIMEOUT_MS),
+      }
+    );
+    return (await res.json().catch(() => null)) as NicePayment;
+  } catch (error) {
+    console.error("[nicepay] approve request failed (result unknown)", {
+      tid,
+      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    });
+    return null;
+  }
 }

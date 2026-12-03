@@ -197,6 +197,55 @@ export function decodePreviewPng(raw: unknown): Uint8Array | null {
   return new Uint8Array(buf);
 }
 
+// 한/글 파일 머리 — HWP 5.0 은 OLE2 복합 문서, HWPX 는 ZIP. 내 파일함은 결과 한글 파일만 보관한다
+// (2026-12-03 점검 C2: 아무 파일이나 .hwp 로 꾸며 올린 뒤 받기 링크로 퍼뜨리는 것을 막는다).
+const HWP_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+const HWPX_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
+export const HEAD_BYTES = HWP_SIGNATURE.length;
+
+export function looksLikeHangulFile(head: Uint8Array): boolean {
+  const starts = (sig: number[]) => head.length >= sig.length && sig.every((v, i) => head[i] === v);
+  return starts(HWP_SIGNATURE) || starts(HWPX_SIGNATURE);
+}
+
+/** 서명 URL 로 파일 앞부분만 읽는다(Range). 읽지 못하면 null — 판단은 부르는 쪽이 한다. */
+export async function fetchHeadBytes(
+  url: string,
+  bytes = HEAD_BYTES,
+  timeoutMs = 5000
+): Promise<Uint8Array | null> {
+  try {
+    const res = await fetch(url, {
+      headers: { Range: `bytes=0-${bytes - 1}` },
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+    if ((res.status !== 206 && res.status !== 200) || !res.body) return null;
+    // 저장소가 Range 를 무시하고 전체를 보내도 앞부분만 읽고 끊는다
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (total < bytes) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(value);
+      total += value.length;
+    }
+    await reader.cancel().catch(() => {});
+    const out = new Uint8Array(Math.min(total, bytes));
+    let offset = 0;
+    for (const c of chunks) {
+      if (offset >= out.length) break;
+      const take = c.subarray(0, out.length - offset);
+      out.set(take, offset);
+      offset += take.length;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 /** 요청자 IP (Vercel 이 x-forwarded-for 첫 값에 실제 접속 IP를 넣는다). */
 export function clientIp(headers: Headers): string {
   return (
