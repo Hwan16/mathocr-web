@@ -40,11 +40,25 @@ function loadSdk(): Promise<KakaoSdk> {
   return loading;
 }
 
-/** 받기 링크를 카카오톡 카드로 보낸다. 실패하면 false — 화면은 링크 복사로 대신한다. */
-export async function shareFileLink(opts: {
+/** 받기 링크(내 파일함)를 카카오톡 카드로 보낸다. 실패하면 false — 화면은 링크 복사로 대신한다. */
+export function shareFileLink(opts: {
   url: string;
   title: string;
   description: string;
+}): Promise<boolean> {
+  return shareLink({ ...opts, buttonTitle: "파일 받기" });
+}
+
+/**
+ * 링크를 카카오톡 카드로 보낸다 — 받을 채팅방은 사용자가 카카오톡 공유 창에서 고른다.
+ * 실패하면 false(SDK 로드 실패·카카오톡 미설치 등) — 화면은 링크 복사로 대신한다.
+ * url 은 카카오 앱에 등록된 도메인(mathocr.ai.kr)이어야 카드 링크가 열린다.
+ */
+export async function shareLink(opts: {
+  url: string;
+  title: string;
+  description: string;
+  buttonTitle: string;
 }): Promise<boolean> {
   try {
     const kakao = await loadSdk();
@@ -63,7 +77,7 @@ export async function shareFileLink(opts: {
         imageHeight: 400,
         link,
       },
-      buttons: [{ title: "파일 받기", link }],
+      buttons: [{ title: opts.buttonTitle, link }],
     });
     return true;
   } catch (e) {

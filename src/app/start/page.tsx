@@ -5,15 +5,42 @@
 // 전원 휴대폰인데, 인증을 마쳐도 "Windows PC에서 프로그램을 받으라"는 안내를
 // 받을 통로가 없었다(안내 메일은 마케팅 동의자 한정 → 동의율 5%).
 // 이 페이지는 기기를 감지해 PC에는 다운로드 버튼을, 휴대폰에는 "PC에서 여는
-// 방법"(링크 복사)을 먼저 보여준다. 로그인 여부와 무관하게 공개 페이지다.
+// 방법"을 먼저 보여준다. 로그인 여부와 무관하게 공개 페이지다.
+// 2026-12-03 휴대폰 안내를 '카카오톡으로 나에게 보내기'(나와의 채팅 → PC 카카오톡에서 열기)
+// 중심으로 바꿨다 — 이메일로 링크 받기 대신 카톡(사용자 결정, CHECKLIST A1-2). 카톡이 없는
+// 사람을 위해 주소 복사를 아래에 남긴다. 설치 단계 카드 끝에 채팅 상담 연결을 붙였다.
 
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { DOWNLOAD_URL, DOWNLOAD_LABEL } from "@/lib/download";
+import { shareLink } from "@/lib/kakao-share";
 import DownloadGuideModal from "@/components/DownloadGuideModal";
+import KakaoIcon from "@/components/KakaoIcon";
 import Wordmark from "@/components/Wordmark";
 
 const START_URL = "https://mathocr.ai.kr/start";
+// 카톡 카드 링크 — 나에게 보낸 링크를 PC에서 연 비율을 GA4 에서 utm 으로 센다
+const KAKAO_START_URL =
+  "https://mathocr.ai.kr/start?utm_source=kakao_self&utm_medium=share&utm_campaign=start_mobile";
+const SUPPORT_EMAIL = "aimathocr.official@gmail.com";
+
+const ChatIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" />
+  </svg>
+);
+
+// 채널톡(전역 ChannelTalk 컴포넌트가 부팅)의 메신저를 연다. 키가 없거나 스크립트가 막혀
+// 채널톡이 없으면 문의 메일로 대신한다.
+function openChat() {
+  trackEvent("start_chat_open");
+  const w = window as Window & { ChannelIO?: (...args: unknown[]) => void };
+  if (typeof w.ChannelIO === "function") {
+    w.ChannelIO("showMessenger");
+    return;
+  }
+  window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("설치 문의")}`;
+}
 
 function PcCard({
   first,
@@ -42,10 +69,11 @@ function PcCard({
       <a
         href={DOWNLOAD_URL}
         onClick={onDownload}
-        className="btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-semibold"
+        className="btn-primary inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-6 py-3 rounded-lg text-sm font-semibold"
       >
-        Windows용 다운로드
-        <span className="opacity-75 font-normal">{DOWNLOAD_LABEL}</span>
+        {/* 좁은 휴대폰 폭에서 글자가 2×2로 쪼개지지 않게 — 넘치면 버전만 다음 줄로 */}
+        <span className="whitespace-nowrap">Windows용 다운로드</span>
+        <span className="whitespace-nowrap opacity-75 font-normal">{DOWNLOAD_LABEL}</span>
       </a>
       <div className="mt-4 text-xs text-zinc-500 space-y-1">
         <p>Windows 10 / 11 · 정품 한글(한컴오피스) 필요 · 한글 2014 이상 권장</p>
@@ -55,18 +83,47 @@ function PcCard({
   );
 }
 
+async function copyStartUrl(): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(START_URL);
+    return true;
+  } catch {
+    // 클립보드 권한이 없으면 주소 칸(select-all)을 길게 눌러 직접 복사한다
+    return false;
+  }
+}
+
 function MobileCard({ first }: { first: boolean }) {
   const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [notice, setNotice] = useState("");
 
   async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(START_URL);
-      setCopied(true);
-      trackEvent("start_copy_link");
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // 클립보드 권한이 없으면 주소를 직접 길게 눌러 복사하도록 안내만 남긴다
+    if (!(await copyStartUrl())) return;
+    setCopied(true);
+    trackEvent("start_copy_link");
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function sendToKakao() {
+    if (sharing) return;
+    setSharing(true);
+    setNotice("");
+    const ok = await shareLink({
+      url: KAKAO_START_URL,
+      title: "AI MathOCR 설치 안내",
+      description: "PC에서 열면 Windows 프로그램을 바로 받을 수 있어요",
+      buttonTitle: "설치 안내 열기",
+    });
+    trackEvent("start_kakao_share", { result: ok ? "opened" : "fallback" });
+    if (!ok) {
+      setNotice(
+        (await copyStartUrl())
+          ? "카카오톡을 열 수 없어 주소를 복사했어요. PC에서 열어 주세요."
+          : "카카오톡을 열 수 없어요. 아래 주소를 PC에서 열어 주세요."
+      );
     }
+    setSharing(false);
   }
 
   return (
@@ -83,25 +140,47 @@ function MobileCard({ first }: { first: boolean }) {
       </h2>
       <p className="text-sm text-zinc-600 leading-relaxed mb-5">
         이 프로그램은 <strong className="text-zinc-900">Windows PC에서 실행</strong>
-        돼요. 아래 주소를 PC 브라우저에서 열면 이 안내를 그대로 다시 볼 수
-        있습니다.
+        돼요. 설치 안내를 카카오톡으로 나에게 보내 두면, PC&nbsp;카카오톡에서
+        열어 바로 받을 수 있어요.
       </p>
-      <div className="flex items-stretch gap-2">
-        <div className="flex-1 min-w-0 rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm font-mono text-zinc-800 select-all overflow-x-auto whitespace-nowrap">
-          mathocr.ai.kr/start
+      <button
+        type="button"
+        onClick={sendToKakao}
+        disabled={sharing}
+        // 휴대폰에선 화면 폭 전체(첫 행동), 태블릿·PC에선 이 카드가 둘째라 글자 폭만 —
+        // PC 다운로드 버튼보다 눈에 띄지 않게
+        className="kakao-btn w-full sm:w-auto rounded-lg px-5 py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-70"
+      >
+        <KakaoIcon />
+        카카오톡으로 나에게 보내기
+      </button>
+      <p className="mt-2 text-center sm:text-left text-xs text-zinc-500">
+        카카오톡이 열리면 &lsquo;나와의 채팅&rsquo;을 골라 주세요
+      </p>
+      <p
+        role="status"
+        className={notice ? "mt-3 rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-700" : "sr-only"}
+      >
+        {notice}
+      </p>
+
+      <div className="mt-5 border-t border-zinc-100 pt-5">
+        <p className="mb-2 text-xs text-zinc-500">
+          카카오톡이 없다면 이 주소를 PC에서 열어 주세요
+        </p>
+        <div className="flex items-stretch gap-2">
+          <div className="flex-1 min-w-0 rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-2.5 text-sm font-mono text-zinc-800 select-all overflow-x-auto whitespace-nowrap">
+            mathocr.ai.kr/start
+          </div>
+          <button
+            type="button"
+            onClick={copyLink}
+            className="btn-outline shrink-0 px-4 rounded-lg text-sm"
+          >
+            {copied ? "복사됨" : "복사"}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={copyLink}
-          className="btn-primary shrink-0 px-5 rounded-lg text-sm font-semibold"
-        >
-          {copied ? "복사됨!" : "복사"}
-        </button>
       </div>
-      <p className="mt-4 text-xs text-zinc-500 leading-relaxed">
-        💡 복사한 링크를 카카오톡 <strong>&ldquo;나와의 채팅&rdquo;</strong>에
-        보내두면 PC에서 열기 편해요.
-      </p>
     </div>
   );
 }
@@ -209,6 +288,17 @@ export default function StartPage() {
               </span>
             </li>
           </ol>
+          <div className="mt-6 flex flex-col gap-3 border-t border-zinc-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-zinc-600">설치하다 막히면 채팅으로 물어보세요.</p>
+            <button
+              type="button"
+              onClick={openChat}
+              className="btn-outline shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm"
+            >
+              <ChatIcon />
+              채팅으로 물어보기
+            </button>
+          </div>
         </div>
 
         <p className="mt-8 text-center text-xs text-zinc-400">

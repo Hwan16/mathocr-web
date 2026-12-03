@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { DOWNLOAD_URL } from "@/lib/download";
 import { shareFileLink } from "@/lib/kakao-share";
+import KakaoIcon from "@/components/KakaoIcon";
 import {
   expiryInfo,
   formatDateTime,
@@ -49,12 +50,6 @@ const TrashIcon = () => (
     <path d="M10 11v6M14 11v6" />
     <path d="M6 7l1 13h10l1-13" />
     <path d="M9 7V4h6v3" />
-  </svg>
-);
-// 카카오 말풍선(카카오 로그인 버튼 가이드 모양) — 노란 바탕 위 검정
-const KakaoIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="#000" d="M12 3.5c-5.25 0-9.5 3.33-9.5 7.44 0 2.66 1.78 5 4.46 6.31l-.9 3.32c-.08.3.26.53.52.36l3.95-2.6c.48.05.97.08 1.47.08 5.25 0 9.5-3.33 9.5-7.47S17.25 3.5 12 3.5z" />
   </svg>
 );
 const Spinner = () => (
