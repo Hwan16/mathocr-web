@@ -18,13 +18,22 @@ export default function TermsPage() {
             최종 수정일: 2026년 11월 13일
           </p>
           <p className="text-amber-700 text-sm mt-1">
-            2026년 12월 19일 시행 예정 개정 안내 (아래 참조)
+            2026년 12월 19일 시행 예정 개정 안내 2건 —{" "}
+            <a href="#hwpx-notice" className="underline underline-offset-2 hover:opacity-80">
+              HWPX 형식 전환
+            </a>{" "}
+            ·{" "}
+            <a href="#web-convert-notice" className="underline underline-offset-2 hover:opacity-80">
+              웹사이트 변환
+            </a>{" "}
+            (아래 참조)
           </p>
         </div>
 
         {/* Terms Content */}
         <div className="card rounded-xl p-8 md:p-10 shadow-sm">
           <HwpxAmendmentNotice />
+          <WebConvertAmendmentNotice />
           <TermsContent />
         </div>
 
@@ -47,6 +56,23 @@ export default function TermsPage() {
 // 시행일에: 아래 '개정' 문구를 본문 제2조·제3조·제5조·제7조에 반영하고, 이 박스·헤더 예고 줄·마이페이지 공지를
 // 지우고, lib/consent.ts 의 CONSENT_VERSION 을 "2026-12-19"로 올린다. 개인정보처리방침의 'HWP 파일' 표현은
 // 수집 항목 변화가 없어 시행일에 함께 고친다(사전 공지 불필요).
+//
+// ⚠️ 같은 날(2026-12-19) 시행하는 두 번째 개정 — 웹사이트 변환(아래 WebConvertAmendmentNotice, 공지 2026-12-10)
+// 이 제2조 '서비스'·'내 파일함'과 제3조③을 한 번 더 고치고, '본 프로그램'(서비스 전체)을 '본 서비스'로 정리한다.
+// 시행일에는 두 상자를 합쳐 다음 순서로 본문(TermsContent)에 반영한다.
+//   1) 제2조 '서비스'·'내 파일함', 제3조③ → 웹 상자의 [개정] 문장(이 HWPX 상자의 개정 문장을 이미 포함한 최종본).
+//      이 HWPX 상자의 '내 파일함' 개정 문장에 남은 '본 프로그램'도 웹 상자 문장으로 대체된다
+//   2) 제5조②·제7조③ → 이 HWPX 상자의 [개정] 문장('본 프로그램' 없음)
+//   3) 제6조① → 웹 상자의 [개정] 문장. 본문에서는 15·7을 지금처럼 lib/plans.ts 상수로 두고, 웹 5크레딧 상한도
+//      웹 구현 때 만드는 상수로 표시(상자 안 숫자는 공지 당시 그대로 고정한 사본이라 상수를 쓰지 않는다)
+//   4) 용어 정리 → 웹 상자의 제1조·제5조①·제9조 제1호 [개정] 문장 + 단순 치환 목록(제3조①·제4조①·③·제8조④).
+//      반영 뒤 본문에 '본 프로그램'이 남지 않았는지 grep으로 확인
+//   5) 최종 수정일을 2026년 12월 19일로, 두 상자·머리 예고 줄·마이페이지 공지(dashboard/page.tsx) 삭제
+//   6) lib/consent.ts CONSENT_VERSION "2026-12-19" + 개정 이력 한 줄(두 개정 합본)
+// 웹 출시가 12-19보다 늦어져도 예정대로 시행할 수 있다 — 제3조③에 개시 유보 문구('제공자가 서비스 화면을 통해
+// 개시·안내하는 바에 따라')가 본문에 그대로 남기 때문이다(상자를 지워도 '지금 웹에서 쓸 수 있다'고 단정하지 않음).
+// 개인정보처리방침은 이번 공지에서 고치지 않는다 — 웹 출시일 방침 개정 때 같은 용어 정리(서비스 전체 = '서비스',
+// PC 앱만 = '데스크톱 프로그램')를 함께 할 것.
 function HwpxAmendmentNotice() {
   const articles: { title: string; before: string; after: string }[] = [
     {
@@ -80,7 +106,7 @@ function HwpxAmendmentNotice() {
     },
   ];
   return (
-    <div className="mb-10 rounded-xl border border-amber-200 bg-amber-50 p-5 md:p-6 text-sm text-amber-900 leading-relaxed">
+    <div id="hwpx-notice" className="mb-10 rounded-xl border border-amber-200 bg-amber-50 p-5 md:p-6 text-sm text-amber-900 leading-relaxed">
       <h2 className="text-base font-semibold text-amber-900 mb-1">
         2026년 12월 19일 시행 예정 약관 개정 안내
       </h2>
@@ -114,6 +140,178 @@ function HwpxAmendmentNotice() {
         아래 본문은 현행 약관이며, 개정 내용은 2026년 12월 19일부터 적용됩니다. 개정에
         동의하지 않으시는 경우 시행일 전까지 서비스 이용을 중단하고 탈퇴하실 수 있으며,
         시행일 이후에도 서비스를 계속 이용하시는 경우 개정 약관에 동의하신 것으로 봅니다.
+      </p>
+    </div>
+  );
+}
+
+// 약관 개정 사전 공지 ② (공지 2026-12-10 / 시행 2026-12-19) — 웹사이트에서 바로 변환(웹 변환) 도입.
+// 근거: docs/PLAN_WEB_FIRST_CONVERT_2026-11-18.md, 초안 docs/LEGAL_DRAFT_HWPX_WEB_2026-11-18.md ②,
+// 무료 크레딧 B2(DECISIONS D-060 — 유료 충전 이력이 없는 계정은 웹 누적 5문제, 충전 이력이 있으면 앱·웹 제한 없음).
+// 이용 범위를 넓히는 변경이고 기존 회원의 앱 이용 조건은 그대로라 제10조 제1항 본문(7일 전 공지)으로 보고,
+// 제3항 개별 고지(이메일)는 하지 않는다. ⚠️ api/admin/terms-notice(HWPX 개별 고지, 11-19 발송 완료)를 다시 부르지 말 것.
+// 제2조·제3조③은 위 HWPX 상자의 개정 문장을 '개정 전'으로 놓고 최종 문장을 보여 준다(시행일 반영 순서는 위 주석).
+// 용어 정리: 제1조가 서비스 전체를 '본 프로그램'으로 불러 새 문장의 '데스크톱 프로그램'과 부딪히므로(검증 Major),
+// 서비스 전체는 '본 서비스', PC 앱만은 '데스크톱 프로그램'으로 정리한다. 문장이 바뀌는 제1조·제5조①·제9조 제1호는
+// 현행→개정으로, 단순 치환(제3조①·제4조①·③·제8조④)은 목록으로 보인다. 권리·의무 내용은 바뀌지 않는다.
+// '[현행]'과 상자 안 숫자(15·7·5)는 공지 당시 사본이라 상수를 쓰지 않는다 — 상수가 바뀌어도 공지문은 그대로여야 한다.
+// 웹 구현 때 '유료 충전 이력' 판정은 cron/expiry-regrant·expiry-reminder와 같은 기준(payments status=completed ·
+// amount>0)을 쓴다 — 프로모션·제보 보상·재지급·관리자 지급은 amount=0으로 남아 결제로 치지 않는다.
+// ⚠️ 조문은 '전액 환불로 취소된 건'만 유료 이력에서 뺀다. 부분 환불 때 payments.status를 refunded로 덮으면 그 결제가
+// 유료 이력에서 빠져 웹 5크레딧 상한이 다시 걸리는 문제가 생긴다 — 웹 구현 때 전액/부분 환불 구분을 확인할 것.
+function WebConvertAmendmentNotice() {
+  const articles: { title: string; beforeLabel: string; before: string; after: string }[] = [
+    {
+      title: "제2조 (용어의 정의) — '서비스'",
+      beforeLabel: "[위 HWPX 전환 개정안]",
+      before:
+        "이용자가 업로드한 PDF 또는 이미지 파일 내의 수학 문제를 OCR(광학 문자 인식) 기술을 통해 추출하고, 이를 한글 문서 형식(HWPX 등)으로 변환하여 제공하는 소프트웨어 및 문제·그림 영역 자동 인식, AI 해설 생성 등 관련 부가 서비스를 의미합니다.",
+      after:
+        "이용자가 업로드한 PDF 또는 이미지 파일 내의 수학 문제를 OCR(광학 문자 인식) 기술을 통해 추출하고, 이를 한글 문서 형식(HWPX 등)으로 변환하여 제공하는 소프트웨어(데스크톱 프로그램과 웹사이트를 포함합니다) 및 문제·그림 영역 자동 인식, AI 해설 생성 등 관련 부가 서비스를 의미합니다.",
+    },
+    {
+      title: "제2조 (용어의 정의) — '내 파일함'",
+      beforeLabel: "[위 HWPX 전환 개정안]",
+      before:
+        "이용자가 본 프로그램으로 변환한 결과물(한글 문서 파일)을 제공자의 저장소에 일정 기간 보관하여, 홈페이지에서 다시 받거나 받기 링크로 다른 사람에게 전달할 수 있게 하는 무료 부가 서비스를 의미합니다.",
+      after:
+        "이용자가 본 서비스(데스크톱 프로그램 또는 웹사이트)로 변환한 결과물(한글 문서 파일)을 제공자의 저장소에 일정 기간 보관하여, 홈페이지에서 다시 받거나 받기 링크로 다른 사람에게 전달할 수 있게 하는 무료 부가 서비스를 의미합니다.",
+    },
+    {
+      title: "제3조 (서비스의 제공 및 제한) — 제3항",
+      beforeLabel: "[위 HWPX 전환 개정안]",
+      before:
+        "본 서비스의 프로그램은 Windows 운영체제에서 동작합니다. 변환 결과물(한글 문서 파일)을 열거나 편집하려면 이를 지원하는 문서 프로그램(한글과컴퓨터의 한/글 등)이 필요합니다.",
+      after:
+        "본 서비스의 데스크톱 프로그램은 Windows 운영체제에서 동작하며, 웹사이트에서의 변환은 제공자가 서비스 화면을 통해 개시·안내하는 바에 따라 PC·모바일의 최신 웹 브라우저에서 이용할 수 있습니다. 웹사이트에서 제공하는 기능의 범위는 데스크톱 프로그램과 다를 수 있습니다. 변환 결과물(한글 문서 파일)을 열거나 편집하려면 이를 지원하는 문서 프로그램(한글과컴퓨터의 한/글 등)이 필요합니다.",
+    },
+    {
+      title: "제6조 (크레딧 및 결제) — 제1항",
+      beforeLabel: "[현행]",
+      before:
+        "회원가입 시 무료 체험 크레딧 15개가 제공되며, 지급일로부터 7일간 사용할 수 있습니다. 문제만 변환할 경우 15문제 분량이며, 이후 추가 이용을 위해서는 크레딧을 충전해야 합니다.",
+      after:
+        "회원가입 시 무료 체험 크레딧 15개가 제공되며, 지급일로부터 7일간 사용할 수 있습니다. 문제만 변환할 경우 15문제 분량이며, 이후 추가 이용을 위해서는 크레딧을 충전해야 합니다. 다만 유료로 크레딧을 충전한 이력(전액 환불로 취소된 건은 제외합니다)이 없는 이용자는 웹사이트에서의 변환에 크레딧을 계정당 누적 5개(문제만 변환할 경우 5문제 분량)까지 사용할 수 있으며, 나머지 크레딧은 데스크톱 프로그램에서 사용할 수 있습니다. 유료로 크레딧을 충전한 이력이 있는 이용자는 보유한 크레딧을 데스크톱 프로그램과 웹사이트에서 모두 사용할 수 있습니다.",
+    },
+  ];
+  // 용어 정리 — 문장이 바뀌는 조항(현행→개정 전문)
+  const termArticles: { title: string; before: string; after: string }[] = [
+    {
+      title: "제1조 (목적)",
+      before:
+        "본 약관은 AI MathOCR(이하 “본 프로그램”)을 제공함에 있어, 환희에듀테크랩(대표: 김기환, 이하 “제공자”)과 서비스를 이용하는 이용자(이하 “이용자”) 간의 권리, 의무 및 책임 사항, 서비스 이용 조건 및 절차 등 기본적인 사항을 규정함을 목적으로 합니다.",
+      after:
+        "본 약관은 AI MathOCR(이하 “본 서비스”)를 제공함에 있어, 환희에듀테크랩(대표: 김기환, 이하 “제공자”)과 서비스를 이용하는 이용자(이하 “이용자”) 간의 권리, 의무 및 책임 사항, 서비스 이용 조건 및 절차 등 기본적인 사항을 규정함을 목적으로 합니다.",
+    },
+    {
+      title: "제5조 (지식재산권의 귀속) — 제1항",
+      before:
+        "본 프로그램에 대한 소스코드, 디자인, 상표권 등 프로그램 자체에 관한 지식재산권은 제공자에게 귀속됩니다. 다만 본 프로그램에 포함된 제3자 오픈소스 소프트웨어에 대한 권리는 각 권리자에게 귀속되며, 해당 구성요소에는 설치 폴더에 동봉된 THIRD_PARTY_NOTICES.txt 및 licenses 폴더에 기재된 각 라이선스 조건이 적용됩니다.",
+      after:
+        "본 서비스에 대한 소스코드, 디자인, 상표권 등 서비스 자체에 관한 지식재산권은 제공자에게 귀속됩니다. 다만 본 서비스의 데스크톱 프로그램에 포함된 제3자 오픈소스 소프트웨어에 대한 권리는 각 권리자에게 귀속되며, 해당 구성요소에는 설치 폴더에 동봉된 THIRD_PARTY_NOTICES.txt 및 licenses 폴더에 기재된 각 라이선스 조건이 적용됩니다.",
+    },
+    {
+      title: "제9조 (금지행위) — 제1호",
+      before:
+        "본 프로그램의 리버스 엔지니어링, 소스코드 추출 시도. 다만 본 프로그램에 포함된 LGPL 등 오픈소스 라이선스가 적용되는 구성요소(Qt, PySide6 등)에 대하여, 해당 라이선스가 이용자에게 보장하는 범위(그 구성요소의 수정·디버깅을 위한 분석 및 라이브러리 교체 등)의 행위는 금지되지 않습니다.",
+      after:
+        "본 서비스의 리버스 엔지니어링, 소스코드 추출 시도. 다만 본 서비스의 데스크톱 프로그램에 포함된 LGPL 등 오픈소스 라이선스가 적용되는 구성요소(Qt, PySide6 등)에 대하여, 해당 라이선스가 이용자에게 보장하는 범위(그 구성요소의 수정·디버깅을 위한 분석 및 라이브러리 교체 등)의 행위는 금지되지 않습니다.",
+    },
+  ];
+  // 용어 정리 — 단순 치환 조항(바뀌는 말만)
+  const termSimple: { title: string; before: string; after: string }[] = [
+    { title: "제3조 제1항", before: "본 프로그램은", after: "본 서비스는" },
+    { title: "제4조 제1항", before: "본 프로그램을 이용함에 있어", after: "본 서비스를 이용함에 있어" },
+    { title: "제4조 제3항", before: "본 프로그램을 사용해서는", after: "본 서비스를 사용해서는" },
+    {
+      title: "제8조 제4항(제3자 서비스)",
+      before: "본 프로그램이 연동하여 사용하는",
+      after: "본 서비스가 연동하여 사용하는",
+    },
+  ];
+  return (
+    <div id="web-convert-notice" className="mb-10 rounded-xl border border-amber-200 bg-amber-50 p-5 md:p-6 text-sm text-amber-900 leading-relaxed">
+      <h2 className="text-base font-semibold text-amber-900 mb-1">
+        2026년 12월 19일 시행 예정 약관 개정 안내 — 웹사이트 변환
+      </h2>
+      <p className="text-amber-800/80 text-xs mb-4">
+        공지일: 2026년 12월 10일 · 시행일: 2026년 12월 19일
+      </p>
+      <p className="mb-3">
+        데스크톱 프로그램을 설치하지 않아도 홈페이지(웹사이트)에서 시험지 PDF·사진을 올려 변환할 수
+        있도록 서비스 이용 범위를 넓힙니다. 이에 따라 서비스의 정의와 이용 환경에 웹사이트를
+        추가하고, 웹사이트에서의 크레딧 사용 기준을 정합니다. 유료로 크레딧을 충전한 이력(전액
+        환불로 취소된 건 제외)이 없는 이용자는 웹사이트에서 크레딧을 계정당 누적 5개(문제만 변환할
+        경우 5문제 분량)까지 쓸 수 있고, 나머지 크레딧은 지금처럼 데스크톱 프로그램에서 쓸 수
+        있습니다. 유료로 크레딧을 충전한 이력이 있는 이용자는 데스크톱 프로그램과 웹사이트에서 모두
+        쓸 수 있습니다. 가입 시 무료 체험 크레딧(15개·7일), 크레딧 차감 기준·요금과 환불 기준은
+        바뀌지 않습니다.
+      </p>
+      <p className="mb-3">
+        웹사이트 변환 기능은 제공자가 홈페이지 등 서비스 화면에서 개시를 안내한 때부터 이용할 수
+        있으며, 웹사이트에서 제공하는 기능의 범위는 데스크톱 프로그램과 다를 수 있습니다.
+      </p>
+      <p className="mb-3">
+        아울러 웹사이트가 추가됨에 따라, 약관에서 서비스 전체를 가리키던 &lsquo;본 프로그램&rsquo;을
+        &lsquo;본 서비스&rsquo;로, PC에 설치하는 프로그램만 가리키는 곳은 &lsquo;데스크톱
+        프로그램&rsquo;으로 용어를 정리합니다. 용어 정리로 바뀌는 조항의 권리·의무 내용은 같습니다.
+      </p>
+      <p className="mb-4">
+        이번 개정은 서비스 이용 범위를 넓히는 변경이므로 제10조 제1항에 따라 시행일 7일 전부터
+        공지합니다. 위 HWPX 전환 개정과 함께 고치는 제2조·제3조 조문은 그 개정안 문장을 기준으로
+        적었으며, 시행일에는 아래 [개정] 문장이 적용됩니다.
+      </p>
+      <p className="font-semibold mb-2">개정될 조문 — 웹사이트 변환</p>
+      <div className="space-y-3">
+        {articles.map((a) => (
+          <div key={a.title} className="rounded-lg border border-amber-200 bg-white/70 px-4 py-3">
+            <p className="text-xs font-medium text-amber-800/80 mb-1.5">{a.title}</p>
+            <p className="text-xs text-amber-800/70 mb-0.5">{a.beforeLabel}</p>
+            <p className="mb-2 text-zinc-600">{a.before}</p>
+            <p className="text-xs text-amber-800/70 mb-0.5">[개정]</p>
+            <p>{a.after}</p>
+          </div>
+        ))}
+      </div>
+      <p className="font-semibold mt-5 mb-1">
+        용어 정리 — &lsquo;본 프로그램&rsquo; → &lsquo;본 서비스&rsquo;
+      </p>
+      <p className="mb-2">
+        아래 조항은 서비스 전체를 &lsquo;본 서비스&rsquo;로, PC에 설치하는 프로그램만
+        &lsquo;데스크톱 프로그램&rsquo;으로 적도록 문장을 고치는 것이며, 권리·의무 내용은 같습니다.
+      </p>
+      <div className="space-y-3">
+        {termArticles.map((a) => (
+          <div key={a.title} className="rounded-lg border border-amber-200 bg-white/70 px-4 py-3">
+            <p className="text-xs font-medium text-amber-800/80 mb-1.5">{a.title}</p>
+            <p className="text-xs text-amber-800/70 mb-0.5">[현행]</p>
+            <p className="mb-2 text-zinc-600">{a.before}</p>
+            <p className="text-xs text-amber-800/70 mb-0.5">[개정]</p>
+            <p>{a.after}</p>
+          </div>
+        ))}
+        <div className="rounded-lg border border-amber-200 bg-white/70 px-4 py-3">
+          <p className="text-xs font-medium text-amber-800/80 mb-1.5">
+            그 밖의 단순 치환 조항
+          </p>
+          <p className="mb-2">
+            다음 조항은 &lsquo;본 프로그램&rsquo;을 &lsquo;본 서비스&rsquo;로 바꾸는 용어 정리이며
+            권리·의무 내용은 같습니다.
+          </p>
+          <ul className="list-disc pl-5 space-y-1">
+            {termSimple.map((t) => (
+              <li key={t.title}>
+                {t.title}: <span className="text-zinc-600">&ldquo;{t.before}&rdquo;</span> →{" "}
+                &ldquo;{t.after}&rdquo;
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <p className="mt-4 text-amber-800">
+        아래 본문은 현행 약관이며, 위 두 개정 내용은 모두 2026년 12월 19일부터 적용됩니다. 개정에
+        동의하지 않으시는 경우 시행일 전까지 서비스 이용을 중단하고 탈퇴하실 수 있으며, 시행일
+        이후에도 서비스를 계속 이용하시는 경우 개정 약관에 동의하신 것으로 봅니다.
       </p>
     </div>
   );
