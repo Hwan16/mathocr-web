@@ -119,16 +119,20 @@ export function CreditHistorySkeleton() {
 export function ChargeSkeleton() {
   return (
     <Loading label="충전 화면을 불러오는 중">
-      <div className="card rounded-xl p-5 bg-white mb-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-        <Bone className="h-5 w-28" />
-        <Bone className="h-5 w-40" />
-      </div>
-      <div className="grid sm:grid-cols-3 gap-4 mb-6">
+      <Bone className="h-4 w-56 mb-4" />
+      <div className="space-y-3 mb-8">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="card rounded-xl p-5 bg-white">
-            <Bone className="h-6 w-16 rounded-full mb-3" />
-            <Bone className="h-7 w-28 mb-2" />
-            <Bone className="h-3.5 w-full max-w-[170px]" />
+          <div
+            key={i}
+            className="card rounded-xl p-4 sm:p-5 bg-white grid grid-cols-[20px_1fr_auto] gap-x-3 sm:gap-x-4 gap-y-2"
+          >
+            <Bone className="h-5 w-5 rounded-full" />
+            <Bone className="h-6 w-16 rounded-full" />
+            <Bone className="h-7 w-24 col-start-3 row-start-1" />
+            <div className="col-start-2 col-end-4 sm:col-end-3 row-start-2 space-y-2">
+              <Bone className="h-4 w-full max-w-[200px]" />
+              <Bone className="h-4 w-full max-w-[150px]" />
+            </div>
           </div>
         ))}
       </div>
