@@ -115,6 +115,7 @@ import { purgeForeignStored } from "@/lib/web-convert/browser/shared-pc";
 import { finishPendingWipe, readSignOutStamp, signedOutSince, watchSignOut, wipeStoredData } from "@/lib/web-convert/browser/sign-out";
 import { clearUploadedHere, markUploadedHere, wasUploadedHere } from "@/lib/web-convert/browser/tab-marker";
 import ConvertHeader, { type HeaderStage } from "@/components/convert/ConvertHeader";
+import { creditExpiry } from "@/lib/web-convert/credit-expiry";
 import AppPromoDialog, { type AppPromoTrigger } from "@/components/convert/AppPromoDialog";
 import PastResultCard from "@/components/convert/PastResultCard";
 import PendingNewCard from "@/components/convert/PendingNewCard";
@@ -2424,6 +2425,7 @@ export default function ConvertApp() {
         fileName={doc ? effectiveExamName(examNameEdited, doc.name) : flowState?.fileName}
         pageCount={doc?.kind === "pdf" ? doc.pages.length : undefined}
         credits={credits}
+        expiry={me?.status === "ok" ? creditExpiry(me.me.expires_at, me.me.expired) : null}
         loggedIn={loggedIn}
         loginHref={LOGIN_HREF}
         onBack={!flow && doc && phase !== "upload" ? backToUpload : undefined}

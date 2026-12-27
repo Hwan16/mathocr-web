@@ -62,6 +62,8 @@ export const META = {
 export const HEADER = {
   home: "AI MathOCR 홈",
   credits: "크레딧",
+  /** 크레딧 아래 날짜 앞에 화면 읽기 프로그램만 읽는 말 */
+  expiry: "유효기간",
   files: "내 파일함",
   login: "로그인",
   close: "변환 화면 나가기",

@@ -15,6 +15,18 @@ export function kstDateKo(d: Date): string {
   return `${p.y}년 ${p.m}월 ${p.d}일`;
 }
 
+/** 2027. 01. 14 (pad 끄면 2027. 1. 14) */
+export function kstDateDots(d: Date, pad: boolean): string {
+  const p = kstParts(d);
+  const two = (n: number) => (pad ? String(n).padStart(2, "0") : String(n));
+  return `${p.y}. ${two(p.m)}. ${two(p.d)}`;
+}
+
+/** 한국 날짜의 일련번호 — 두 날짜의 차이(D-n)를 셀 때 쓴다 */
+export function kstDayNumber(d: Date): number {
+  return Math.floor((d.getTime() + KST_OFFSET_MS) / 86_400_000);
+}
+
 /** 1월 14일 */
 export function kstMonthDay(d: Date): string {
   const p = kstParts(d);

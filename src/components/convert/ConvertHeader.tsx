@@ -3,6 +3,7 @@
 
 import Wordmark from "@/components/Wordmark";
 import { HEADER, PREVIEW } from "@/lib/web-convert/copy";
+import type { CreditExpiry } from "@/lib/web-convert/credit-expiry";
 import { CheckIcon, ChevronLeftIcon, CloseIcon } from "./icons";
 import { focus, header } from "./ui";
 
@@ -11,11 +12,19 @@ export type HeaderStage = keyof typeof HEADER.mobileTitle;
 /** 지금 몇 번째 단계인지(0부터). -1 은 단계 밖 */
 const STEP_OF: Record<HeaderStage, number> = { upload: 0, check: 1, converting: 2, done: 3, notice: -1 };
 
+/** 유효기간 색 — 데스크톱 앱과 같게 평소 회색, 7일 이내·만료는 빨강 */
+const EXPIRY_TONE: Record<CreditExpiry["tone"], string> = {
+  normal: "text-zinc-500",
+  soon: "font-semibold text-red-600",
+  expired: "font-semibold text-red-600",
+};
+
 export default function ConvertHeader({
   stage,
   fileName,
   pageCount,
   credits,
+  expiry,
   loggedIn,
   loginHref,
   onBack,
@@ -24,6 +33,8 @@ export default function ConvertHeader({
   fileName?: string;
   pageCount?: number;
   credits?: number;
+  /** 크레딧 유효기간 — null 이면 그 줄을 그리지 않는다 */
+  expiry: CreditExpiry | null;
   loggedIn: boolean | null;
   loginHref: string;
   onBack?: () => void;
@@ -43,7 +54,7 @@ export default function ConvertHeader({
       )}
       {/* 휴대폰 */}
       <div className="flex h-full items-center px-2 md:hidden">
-        <div className="flex w-20 items-center">
+        <div className="flex w-24 items-center">
           {onBack ? (
             <button type="button" onClick={onBack} aria-label={HEADER.back} className={`flex h-10 w-10 items-center justify-center rounded-md text-zinc-700 ${focus}`}>
               <ChevronLeftIcon size={22} />
@@ -57,16 +68,23 @@ export default function ConvertHeader({
         <h1 className="flex flex-1 items-baseline justify-center gap-1.5 truncate text-center text-[15px] font-semibold">
           {HEADER.mobileTitle[stage]}
           {inFlow && (
-            <span className="text-[13px] font-normal text-zinc-500 tabular-nums">
+            // 아주 좁은 폰(360 미만)에서는 유효기간과 닿지 않게 숫자를 화면에서만 뺀다(아래 진행 띠가 단계를 보여 준다)
+            <span className="text-[13px] font-normal text-zinc-500 tabular-nums max-[359px]:sr-only">
               <span className="sr-only">{HEADER.stepsLabel} </span>
               {current + 1}/{total}
             </span>
           )}
         </h1>
-        <div className="w-20 pr-2 text-right text-[13px] text-zinc-500 tabular-nums">
+        <div className="w-24 pr-2 text-right text-[13px] leading-tight text-zinc-500 tabular-nums">
           {loggedIn && typeof credits === "number" ? (
             <>
               {HEADER.credits} <b className="font-semibold text-zinc-900">{credits}</b>
+              {expiry && (
+                <span className={`-ml-3 block whitespace-nowrap text-[11px] ${EXPIRY_TONE[expiry.tone]}`}>
+                  <span className="sr-only">{HEADER.expiry} </span>
+                  {expiry.short}
+                </span>
+              )}
             </>
           ) : loggedIn === false ? (
             <a href={loginHref} className={`rounded-sm text-sm text-zinc-700 ${focus}`}>
@@ -116,8 +134,16 @@ export default function ConvertHeader({
           {loggedIn && typeof credits === "number" ? (
             <>
               {/* 크레딧은 테두리 칸 — 눈이 머리줄에서 먼저 찾는 숫자라 칸으로 묶는다 */}
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 px-2.5 text-sm text-zinc-600">
-                {HEADER.credits} <b className="font-semibold text-zinc-900 tabular-nums">{credits}</b>
+              <span className="inline-flex h-10 flex-col items-end justify-center rounded-md border border-zinc-200 px-2.5 text-[13px] leading-tight text-zinc-600 tabular-nums">
+                <span>
+                  {HEADER.credits} <b className="font-semibold text-zinc-900">{credits}</b>
+                </span>
+                {expiry && (
+                  <span className={`whitespace-nowrap text-[11px] ${EXPIRY_TONE[expiry.tone]}`}>
+                    <span className="sr-only">{HEADER.expiry} </span>
+                    {expiry.full}
+                  </span>
+                )}
               </span>
               <a href="/files" className={`rounded-sm text-sm text-zinc-600 hover:text-zinc-900 ${focus}`}>
                 {HEADER.files}
