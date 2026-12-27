@@ -34,29 +34,30 @@ export const WEB_GUIDE_VIDEO: WebGuideVideo | null = {
 export const WEB_GUIDE_NARROW_MEDIA = "(max-width: 767px)";
 
 /**
- * 4단계 화면 그림 — 실제 /convert 화면을 개발용 가짜 응답(dev-mock)으로 띄워 캡처한 WebP 다(재구성 그림 금지). 파일은 public/guide/web/
- * narrow 는 같은 단계를 휴대폰 화면에서 찍은 것이다. 대체 글(alt)은 두 그림 모두에 맞아야 하고, 무료 문제 수 같은 숫자는 넣지 않는다.
+ * 4단계 화면 그림 — 사용자가 실사이트에서 실제 시험지를 변환하며 녹화한 화면(PC·휴대폰, 2026-12-28)에서 잘라 낸 WebP 다(재구성 그림 금지). 파일은 public/guide/web/
+ * 시험지의 학교 이름은 지웠다 — 다시 만들 때도 지운다. 휴대폰 1단계만 홈 첫 화면을 따로 캡처했다.
+ * narrow 는 같은 단계의 휴대폰 화면이다. 대체 글(alt)은 두 그림 모두에 맞아야 하고, 무료 문제 수 같은 숫자는 넣지 않는다.
  */
 export const WEB_GUIDE_IMAGES = [
   {
-    src: "/guide/web/step-1.webp", width: 1280, height: 800,
+    src: "/guide/web/step-1.webp", width: 1600, height: 1000,
     narrow: { src: "/guide/web/step-1-m.webp", width: 780, height: 1000 },
-    alt: "웹 변환 올리기 화면 — 시험지 PDF나 사진을 고르는 버튼과 가입 무료 변환 안내",
+    alt: "홈 첫 화면 — 시험지 PDF나 사진을 골라 올리는 버튼",
   },
   {
-    src: "/guide/web/step-2.webp", width: 1280, height: 800,
+    src: "/guide/web/step-2.webp", width: 1600, height: 1000,
     narrow: { src: "/guide/web/step-2-m.webp", width: 780, height: 1000 },
-    alt: "문제 확인 화면 — 시험지 위에 문제 4개는 파란 박스, 직각삼각형 그림은 초록 박스로 그려져 있고 아래에 [4문제 변환하기] 버튼이 있다",
+    alt: "문제 확인 화면 — 손글씨가 있는 시험지 사진 위에 변환할 문제마다 파란 박스가 그려져 있다",
   },
   {
-    src: "/guide/web/step-3.webp", width: 1280, height: 800,
+    src: "/guide/web/step-3.webp", width: 1600, height: 1000,
     narrow: { src: "/guide/web/step-3-m.webp", width: 780, height: 1000 },
-    alt: "변환 중 화면 — 4문제 가운데 2문제를 마친 진행 막대와 끝난 문제의 원본 그림",
+    alt: "변환 중 화면 — 진행 막대와, 변환을 마친 1번 문제의 원본 사진",
   },
   {
-    src: "/guide/web/step-4.webp", width: 1280, height: 800,
+    src: "/guide/web/step-4.webp", width: 1600, height: 1000,
     narrow: { src: "/guide/web/step-4-m.webp", width: 780, height: 1000 },
-    alt: "결과 화면 — 4문제를 한글 파일로 만들었다는 안내와 파일을 받거나 카카오톡으로 보내는 버튼",
+    alt: "변환 결과 — PC에서는 받은 파일을 한글에서 열어 수식 편집기로 고치는 화면, 휴대폰에서는 파일을 받거나 카카오톡으로 보내는 버튼",
   },
 ] as const;
 
