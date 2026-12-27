@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { trackEvent } from "@/lib/analytics";
+import { perUnitRange } from "@/lib/plans";
 
 // '시험지를 한글로 옮기는 3가지 방법' 글의 시간·비용 계산기.
 // 모든 가정(문제당 분·외주 단가·검토 시간)을 방문자가 직접 바꾸게 했다 — 우리가 정한 숫자로 결론을 몰지 않기 위해.
-// 변환 프로그램 단가는 우리 요금표(문제당 140~199원)를 쓰고, 그 사실을 화면에 밝힌다.
+// 변환 프로그램 단가는 우리 요금표(lib/plans.ts의 요금제별 문제당 단가)를 쓰고, 그 사실을 화면에 밝힌다.
 
-const PROGRAM_MIN = 140;
-const PROGRAM_MAX = 199;
+const { min: PROGRAM_MIN, max: PROGRAM_MAX } = perUnitRange();
 
 function won(n: number) {
   return `${Math.round(n).toLocaleString()}원`;

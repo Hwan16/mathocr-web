@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseOrderId } from "@/lib/payments";
+import { isKnownPlanPrice } from "@/lib/plans";
 import { sendAdminAlert } from "@/lib/admin-alert";
 import {
   recordApprovedEvent,
@@ -230,9 +231,21 @@ export async function POST(request: NextRequest) {
   if (!parsed) {
     return ok(); // 우리 형식의 주문이 아님 — 무시
   }
-  if (Number(amount) !== parsed.plan.price) {
+  // 이미 승인된 결제다 — 그 플랜의 알려진 가격(원래 가격·기념가)이면 지급한다. 가격을 바꾼 배포 뒤에
+  // 옛 가격 결제의 통보가 늦게 와도 크레딧이 가야 한다(D-072). 기록 금액은 '실제로 낸 금액'.
+  const paidAmount = Number(amount);
+  if (!isKnownPlanPrice(parsed.plan.id, paidAmount)) {
     console.error(
-      `[payments/nice/webhook] 금액 불일치: order=${orderId} paid=${amount} expected=${parsed.plan.price}`
+      `[payments/nice/webhook] 금액 불일치: order=${orderId} paid=${amount} plan=${parsed.plan.id}`
+    );
+    // 돈은 빠졌는데 크레딧이 안 갔을 수 있다 — 로그만 남기지 않고 사람에게 알린다.
+    // 응답은 200 OK(재전송해도 결과가 같다). 알림 발송 실패는 함수 안에서 삼킨다.
+    await sendAdminAlert(
+      "[MathOCR 결제] ⚠️ 승인 통보 금액이 요금과 다름 — 크레딧 미지급, 확인 필요",
+      `<p>서명이 맞는 결제 <strong>승인 통보</strong>를 받았지만 금액이 해당 플랜의 요금이 아니라 <strong>크레딧을 지급하지 않았습니다</strong>.</p>
+<p>주문: <strong>${escapeHtml(orderId)}</strong><br/>거래(tid): ${escapeHtml(tid)}<br/>
+플랜: ${escapeHtml(parsed.plan.name)}<br/>통보 금액: ${escapeHtml(String(amount))}</p>
+<p>나이스 상점관리자에서 승인 금액을 확인하고, 관리자 페이지에서 수동 충전하거나 결제를 취소해 주세요.</p>`
     );
     return ok();
   }
@@ -240,7 +253,7 @@ export async function POST(request: NextRequest) {
   // 승인 확정 기록 (LA-06 복구): 서명 검증된 paid 통보 = 승인이 실제로 있었다는
   // 증거다. return 라우트가 이미 기록했으면 멱등으로 무시된다 — return 프로세스가
   // 승인 직후 죽은 경우도 웹훅이 독립적으로 기록해 미지급 탐지를 보장한다.
-  const orderInfo = { tid, orderId, amount: parsed.plan.price };
+  const orderInfo = { tid, orderId, amount: paidAmount };
   await recordApprovedEvent("nice_webhook", orderInfo, parsed.plan);
 
   const admin = createAdminClient();
@@ -248,7 +261,7 @@ export async function POST(request: NextRequest) {
     p_user_id: parsed.userId,
     p_credits: parsed.plan.credits,
     p_validity_days: parsed.plan.validityDays,
-    p_amount: parsed.plan.price,
+    p_amount: paidAmount,
     p_transaction_id: tid,
   });
 

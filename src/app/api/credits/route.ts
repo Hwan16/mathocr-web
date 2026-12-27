@@ -1,4 +1,4 @@
-import { getAuthUser } from "@/lib/supabase/auth-helper";
+import { getAuthUser, getBearerAuthUser } from "@/lib/supabase/auth-helper";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { claimSignupCredits } from "@/lib/signup-credits";
 import { AI_SOLUTION_REGULAR_PRICE, aiSolutionCredits, aiSolutionUnitPrice, isAiSolutionPromoActive } from "@/lib/ai-solution";
@@ -44,9 +44,10 @@ export async function GET() {
   });
 }
 
-// 크레딧 차감 (변환 시작 시)
+// 크레딧 차감 (변환 시작 시) — 데스크톱 앱 전용(Bearer).
+// 웹 쿠키로 부를 수 있으면 웹 무료 한도를 앱 통로로 돌아갈 수 있다(웹 변환은 /api/web-convert).
 export async function POST(request: NextRequest) {
-  const user = await getAuthUser();
+  const user = await getBearerAuthUser();
 
   if (!user) {
     return NextResponse.json({ error: "인증되지 않았습니다." }, { status: 401 });

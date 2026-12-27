@@ -80,7 +80,7 @@ function SignupForm() {
   // 혜택 링크(?promo=코드) 경유 — 상시 기본 지급과 별개인 추가 프로모션용.
   const promoFromLink = searchParams.get("promo")?.trim() ?? "";
 
-  // 링크로 전달된 추가 프로모션. 가입 기본 15크레딧은 DB가 별도로 지급하므로
+  // 링크로 전달된 추가 프로모션. 가입 기본 크레딧(10개·전환 시각 전 가입자 15개)은 DB가 별도로 지급하므로
   // 기본 프로모션 코드를 자동으로 붙이지 않는다.
   const autoPromoCode = promoFromLink.toLowerCase();
   const [autoPromoStatus, setAutoPromoStatus] = useState<
@@ -671,8 +671,12 @@ function SignupForm() {
         {/* Benefits */}
         {!confirmEmailSent && (
           <div className="mt-6 text-center text-xs text-zinc-500">
-            가입 시 무료 체험 크레딧 {SIGNUP_FREE_CREDITS}개가 제공됩니다
-            (유효기간 {SIGNUP_FREE_VALIDITY_DAYS}일)
+            <p>
+              가입 시 무료 체험 크레딧 {SIGNUP_FREE_CREDITS}개가 제공됩니다
+              (유효기간 {SIGNUP_FREE_VALIDITY_DAYS}일)
+            </p>
+            {/* 12-15 초안(D-068 D1 — 사용자 승인 전 문구). 약관 공지 ④·웹 가입 시트(SIGNUP.once)와 같은 뜻 */}
+            <p className="mt-1 text-balance">무료 체험 크레딧은 같은 이메일당 최초 가입 1회만 제공됩니다</p>
           </div>
         )}
       </div>

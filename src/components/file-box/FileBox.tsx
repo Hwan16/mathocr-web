@@ -19,6 +19,7 @@ import {
 import FirstProblem from "./FirstProblem";
 import Wordmark from "@/components/Wordmark";
 import FolderIcon from "@/components/FolderIcon";
+import NewConvertButton from "@/components/NewConvertButton";
 import { FileListSkeleton, PreviewSkeleton } from "@/components/Skeleton";
 
 // 내 파일함(D-054) — 시안 docs/mockups/my-files.html 을 옮긴 것.
@@ -139,7 +140,11 @@ function startBrowserDownload(url: string) {
   a.remove();
 }
 
-export default function FileBox({ email }: { email: string }) {
+/**
+ * webOpen: 웹 변환 입구가 열려 있나(서버가 /files 페이지에서 isWebEntryOpen() 으로 읽어 넘긴다 — 홈과 같은 판정, 못 읽으면 닫힘).
+ * 열려 있을 때만 상단 메뉴 맨 앞에 [＋ 새 시험지 변환]을, 빈 파일함 안내에 [새 시험지 변환하기]를 둔다(2026-12-26 F5). 값이 없으면 닫힘.
+ */
+export default function FileBox({ email, webOpen = false }: { email: string; webOpen?: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [files, setFiles] = useState<StoredFile[] | null>(null);
@@ -609,9 +614,12 @@ export default function FileBox({ email }: { email: string }) {
           <a href="/" className="flex items-center gap-2.5 shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/mathocr-icon.png" alt="AI MathOCR" width={36} height={36} />
-            <Wordmark decorative className="h-[13px] shrink-0 w-auto text-zinc-900" />
+            {/* [새 시험지 변환]이 더해진 폰 폭(<640)에서는 로고 글자를 숨겨 한 줄에 맞춘다(360px 에서 3px 넘친다) — 마이페이지 상단과 같은 규칙. 웹 변환이 닫혀 있으면 지금 모양 그대로 */}
+            <Wordmark decorative className={`h-[13px] shrink-0 w-auto text-zinc-900${webOpen ? " max-sm:hidden" : ""}`} />
           </a>
           <div className="flex items-center gap-4 sm:gap-5 text-sm min-w-0">
+            {/* 오른쪽 메뉴 맨 앞 — 휴대폰에서도 보인다(아래 링크들은 sm 이상에서만) */}
+            <NewConvertButton webOpen={webOpen} variant="nav" location="files_nav" />
             <a href="/dashboard" className="hidden sm:inline whitespace-nowrap text-zinc-600 hover:text-zinc-900">
               마이페이지
             </a>
@@ -771,10 +779,17 @@ export default function FileBox({ email }: { email: string }) {
             ) : files.length === 0 ? (
               <div className="py-20 text-center">
                 <p className="text-base font-medium text-zinc-800">아직 보관된 파일이 없어요</p>
-                <p className="mt-1.5 text-sm text-zinc-500">앱에서 변환하면 결과 한글 파일이 여기에 30일 동안 보관돼요.</p>
-                <a href={DOWNLOAD_URL} className="btn-outline inline-block mt-5 rounded-lg px-4 py-2 text-sm">
-                  앱 내려받기
-                </a>
+                {/* 2026-12-26 사용자 승인: 웹 변환이 열려 있으면 웹 결과도 여기에 보관되므로 '앱에서'만 말하지 않는다. 닫혀 있으면 지금 문장 그대로 */}
+                <p className="mt-1.5 text-sm text-zinc-500">
+                  {webOpen ? "웹이나 PC 프로그램에서 변환하면 결과 한글 파일이 여기에 30일 동안 보관돼요." : "앱에서 변환하면 결과 한글 파일이 여기에 30일 동안 보관돼요."}
+                </p>
+                {/* 웹 변환이 열려 있으면 [새 시험지 변환하기]가 주 행동(보라), [앱 내려받기]는 조용하게 — 닫혀 있으면 지금 그대로 */}
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                  <NewConvertButton webOpen={webOpen} variant="empty" location="files_empty" />
+                  <a href={DOWNLOAD_URL} className="btn-outline inline-block rounded-lg px-4 py-2 text-sm">
+                    앱 내려받기
+                  </a>
+                </div>
               </div>
             ) : live.length === 0 && expired.length === 0 ? (
               <p className="py-16 text-center text-sm text-zinc-500">

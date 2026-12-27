@@ -13,6 +13,8 @@ import { parseTime, previewCharge } from "@/lib/charge-preview";
 import { trackEvent } from "@/lib/analytics";
 import Wordmark from "@/components/Wordmark";
 import { ChargeSkeleton } from "@/components/Skeleton";
+import FromWebNotice from "@/components/charge/FromWebNotice";
+import PlanPrice, { LaunchPriceNote } from "@/components/price/PlanPrice";
 
 // PG 선택 — 기본은 나이스페이(포스타트). 토스 심사 통과 후 되돌리려면
 // NEXT_PUBLIC_PG_PROVIDER=toss 로 전환한다(토스 경로 보존).
@@ -197,6 +199,8 @@ function ChargeInner() {
         {/* 결제 직전엔 '정기결제 아님'이 가장 큰 안심 — 홈 요금 섹션 첫 문장과 같은 말.
             '남은 크레딧도 함께 연장'은 아래 공통 혜택 줄과 '오늘 충전하면'이 내 숫자로 보여 준다 */}
         <p className="text-zinc-600 mb-8">월 구독 없이 필요한 만큼만 충전하세요.</p>
+        {/* 웹 변환에서 크레딧이 바닥나 넘어온 사람에게만 한 줄(from 허용 목록 밖이면 아무것도 안 그림 — FromWebNotice) */}
+        <FromWebNotice from={searchParams.get("from")} />
 
         {loadingUser ? (
           <ChargeSkeleton />
@@ -340,12 +344,7 @@ function ChargeInner() {
                       {/* 가격 — 폰에서는 이름 줄 오른쪽, 넓은 화면에서는 두 줄에 걸쳐 오른쪽 */}
                       {/* col-span·row-span은 시작 칸까지 덮어써서(grid-column 단축 속성) 시작·끝 칸으로 지정한다 */}
                       <span className="col-start-3 row-start-1 row-end-2 sm:row-end-3 self-start text-right">
-                        <span className="block text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">
-                          {plan.price.toLocaleString()}원
-                        </span>
-                        <span className="block mt-0.5 text-xs text-zinc-500">
-                          크레딧당 {plan.perUnit}원
-                        </span>
+                        <PlanPrice plan={plan} variant="row" />
                       </span>
 
                       <span className="col-start-2 col-end-4 sm:col-end-3 row-start-2 block space-y-2">
@@ -371,7 +370,7 @@ function ChargeInner() {
                               Starter의 {validityMultiple}배
                             </span>
                           )}
-                          {/* 실재하는 판매가(Starter 단가) 대비 비교만 — 가상 정가 취소선은 쓰지 않는다(LA-01) */}
+                          {/* Starter 단가 대비 비교 — 원래 가격 할인(PlanPrice)과는 따로 */}
                           {plan.savePctVsStarter && (
                             <span
                               className="text-xs font-semibold px-2 py-0.5 rounded-full"
@@ -387,6 +386,7 @@ function ChargeInner() {
                 })}
               </div>
             </fieldset>
+            <LaunchPriceNote className="-mt-1 mb-4 px-1" />
 
             <ul className="mb-8 flex flex-wrap gap-x-5 gap-y-2 px-1 text-sm text-zinc-700">
               {COMMON_BENEFITS.map((t) => (

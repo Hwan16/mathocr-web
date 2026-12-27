@@ -7,9 +7,9 @@ import { REPLY_TO } from "@/lib/mail";
 // 만료 크레딧 자동 재지급 (2026-07-22 결정) — vercel.json cron이 매일 1회 호출한다.
 //
 // 대상: 최근 REGRANT_WINDOW_DAYS일 안에 유효기간이 지났고, 만료 시점 잔여 크레딧이
-//       MIN_LOST(10) 이상인 계정. (profiles.credits 는 만료 후에도 다음 충전 전까지
+//       MIN_LOST(7) 이상인 계정. (profiles.credits 는 만료 후에도 다음 충전 전까지
 //       만료 당시 값이 남아 있어 "얼마나 날렸는지"를 그대로 읽을 수 있다)
-//       9크레딧 이하 손실은 대상이 아니다.
+//       6크레딧 이하 손실은 대상이 아니다.
 //       유료 결제 이력(payments status=completed · amount>0)이 있는 계정도 대상이 아니다
 //       (2026-12-03 사용자 결정 — 결제 회원이 만료 후 재지급을 받은 사례를 보고 "결제자는 빼기").
 //
@@ -20,7 +20,10 @@ import { REPLY_TO } from "@/lib/mail";
 //       이런 행은 30일 뒤 창 밖으로 빠진다. 페이지네이션(아래)은 그 안의 잔여
 //       점유도 건너뛴다.
 //
-// 지급: re_earlybird 코드(15크레딧·유효 7일, 0025)를 'system' 소스로 상환.
+// 지급: re_earlybird 코드(10크레딧·유효 7일, 0033)를 'system' 소스로 상환.
+//   - 메일에 적는 크레딧 수는 코드 row 의 지금 값이 아니라 "실제로 지급한 수"다 — 새 지급은 RPC 응답의
+//     credits_granted, 밀린 메일은 promo_redemptions.credits_granted. 수를 바꾼 날에도 먼저 받은 사람에게
+//     받은 수를 알린다. 그 값이 없으면 보내지 않고 마커를 남겨 다음 실행에 맡긴다.
 //   - 계정당 평생 1회 — promo_redemptions 의 user_id 중복 검사가 보장. 재지급분을
 //     다시 만료로 날려도 두 번째는 없다(무한 재지급 루프 차단).
 //   - normalized_email 도 공개 상환 경로와 동일하게 기록·검사한다 — 탈퇴 후 같은
@@ -103,7 +106,7 @@ import { REPLY_TO } from "@/lib/mail";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const MIN_LOST = 10; // 이 값 미만 손실은 재지급 대상 아님 (2026-07-22 사용자 결정)
+const MIN_LOST = 7; // 이 값 미만 손실은 재지급 대상 아님 (2026-12-27 사용자 결정, 이전 10)
 const GRANT_CODE = "re_earlybird";
 const REGRANT_WINDOW_DAYS = 30; // 이 기간보다 오래전 만료는 대상 아님 (창 점유 방지 + 윈백 적시성)
 const PAGE_SIZE = 200;
@@ -314,7 +317,13 @@ export type GrantResult = {
   success?: boolean;
   error?: string;
   expires_at?: string;
+  credits_granted?: number;
 };
+
+// 메일에 적을 수 있는 지급 수인가 — 양의 정수만. 아니면 null(보내지 않는다).
+function grantedCount(v: unknown): number | null {
+  return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;
+}
 
 export type GrantStore = {
   // rpcError 는 "DB 가 답을 주지 않은 실패"(네트워크·타임아웃·5xx) — 커밋됐을 수 있다.
@@ -399,7 +408,7 @@ export type RetryOutcome =
   | "cleared_exhausted" // 상한 도달 — 포기
   | SendOutcome;
 
-// (3) 미발송 재시도 한 건. grantedAt = promo_redemptions 의 지급 시각(없으면 undefined).
+// (3) 미발송 재시도 한 건. grantedAt·grantedCredits = promo_redemptions 의 지급 시각·지급 수(없으면 undefined).
 export async function runRetryRow(
   deps: RegrantDeps,
   row: {
@@ -409,7 +418,7 @@ export async function runRetryRow(
     regrant_mail_due: unknown;
   },
   grantedAt: string | undefined,
-  grantCredits: number
+  grantedCredits: unknown
 ): Promise<{ outcome: RetryOutcome; sealFailed: boolean }> {
   const clean = { sealFailed: false } as const;
   const due = row.regrant_mail_due;
@@ -458,6 +467,12 @@ export async function runRetryRow(
     await deps.markers.set(row.id, null);
     return { outcome: "cleared_exhausted", ...clean };
   }
+  const grantCredits = grantedCount(grantedCredits);
+  if (grantCredits === null) {
+    // 몇 개를 줬는지 모르면 광고 메일을 보내지 않는다 — 마커·시도 횟수는 그대로 두고 다음 실행에.
+    deps.warn("[expiry-regrant] 지급 수를 알 수 없음 — 이번 실행 발송 보류", { user_id: row.id });
+    return { outcome: "deferred", ...clean };
+  }
   return dispatchMail(deps, {
     userId: row.id,
     email: row.email,
@@ -477,7 +492,7 @@ export type GrantOutcome =
 export async function runGrantTarget(
   deps: RegrantDeps,
   target: { id: string; email: string; credits: number; expires_at: string; mail: boolean },
-  ctx: { nowMs: number; nowIso: string; grantCredits: number; validityDays: number }
+  ctx: { nowMs: number; nowIso: string; validityDays: number }
 ): Promise<GrantOutcome> {
   // 메일 대상은 "지급 RPC 전에" 재시도 마커를 먼저 남긴다 — 순서를 되돌리지 말 것.
   //   지급 → 마커 순서면 그 사이에 프로세스가 죽었을 때 마커가 없는 채로 지급만
@@ -541,11 +556,18 @@ export async function runGrantTarget(
     // (만료일 정정은 dispatchMail 의 사전 증가 쓰기에 함께 실린다)
     due = { ...due, new_expires: result.expires_at };
   }
+  const grantCredits = grantedCount(result.credits_granted);
+  if (grantCredits === null) {
+    // 지급은 끝났지만 수를 모른다 — 보내지 않고, 정정한 만료일을 마커에 남겨 (3)이 지급 기록을 보고 보낸다.
+    deps.warn("[expiry-regrant] 지급 응답에 지급 수가 없음 — 발송 보류", { user_id: target.id });
+    await deps.markers.set(target.id, due);
+    return { kind: "granted", mail: "deferred", sealFailed: false };
+  }
   const sent = await dispatchMail(deps, {
     userId: target.id,
     email: target.email,
     due,
-    grantCredits: ctx.grantCredits,
+    grantCredits,
   });
   return { kind: "granted", mail: sent.outcome, sealFailed: sent.sealFailed };
 }
@@ -584,7 +606,7 @@ export async function GET(req: NextRequest) {
   // (0) 재지급 코드 확인 — 없으면 아무것도 하지 않는다 (0022 마이그레이션 필요)
   const { data: promo, error: promoError } = await supabase
     .from("promo_codes")
-    .select("id, credits, validity_days, is_active")
+    .select("id, validity_days, is_active")
     .eq("code", GRANT_CODE)
     .maybeSingle();
   if (promoError || !promo) {
@@ -875,11 +897,11 @@ export async function GET(req: NextRequest) {
   //      기록이 있는 것으로 보인다. 마커의 만료일은 이번 실행이 예측해 넣은 값이라
   //      과거 지급에 붙이면 안내가 사실과 달라진다 — 시각을 비교해 걸러낸다.
   const retryIds = retryQueue.map((r) => r.id).filter((id): id is string => !!id);
-  const retryGrantedAt = new Map<string, string>();
+  const retryGrants = new Map<string, { at: string; credits: unknown }>();
   if (retryIds.length > 0) {
     const { data: retryReds, error: retryRedsError } = await supabase
       .from("promo_redemptions")
-      .select("user_id, created_at")
+      .select("user_id, created_at, credits_granted")
       .eq("promo_code_id", promo.id)
       .in("user_id", retryIds);
     if (retryRedsError) {
@@ -894,19 +916,15 @@ export async function GET(req: NextRequest) {
       if (!r.user_id) continue;
       // (promo_code_id, user_id) 유니크라 1건이지만, 방어적으로 가장 최근 것을 남긴다.
       const at = typeof r.created_at === "string" ? r.created_at : "";
-      const prev = retryGrantedAt.get(r.user_id);
-      if (prev === undefined || at > prev) retryGrantedAt.set(r.user_id, at);
+      const prev = retryGrants.get(r.user_id);
+      if (prev === undefined || at > prev.at) retryGrants.set(r.user_id, { at, credits: r.credits_granted });
     }
   }
 
   // (3) 미발송 재시도 — 판정은 runRetryRow 가 하고, 여기서는 집계와 rate limit 만 본다.
   for (const row of retryQueue) {
-    const { outcome, sealFailed } = await runRetryRow(
-      deps,
-      row,
-      retryGrantedAt.get(row.id),
-      promo.credits
-    );
+    const grant = retryGrants.get(row.id);
+    const { outcome, sealFailed } = await runRetryRow(deps, row, grant?.at, grant?.credits);
     if (sealFailed && row.email) mailSealFailed.push(row.email);
     if (outcome === "cleared_sent") mailAlreadySent += 1;
     else if (outcome === "cleared_orphan") mailOrphaned += 1;
@@ -921,7 +939,6 @@ export async function GET(req: NextRequest) {
   const grantCtx = {
     nowMs: now,
     nowIso,
-    grantCredits: promo.credits,
     validityDays: promo.validity_days ?? 7,
   };
   for (const p of targets) {
@@ -961,7 +978,7 @@ export async function GET(req: NextRequest) {
     grantUncertain, // 응답 유실 등으로 지급 여부 불명 — 커밋됐을 수 있어 다음 실행이 판정
     mailFailed,
     markerFailed, // 마커를 못 남겨 지급을 다음 실행으로 미룬 계정
-    mailDeferred, // 시도 횟수를 못 올려 이번 실행 발송을 보류한 계정 (다음 실행이 재시도)
+    mailDeferred, // 시도 횟수를 못 올렸거나 지급 수를 몰라 이번 실행 발송을 보류한 계정 (다음 실행이 재시도)
     mailSealFailed, // 발송 후 마커 제거·봉인이 모두 실패 — 재발송 위험, 수동 확인 필요
   });
 }

@@ -11,8 +11,13 @@
 //   - str.isalpha()/isalnum() 은 유니코드 기준(한글도 alpha) → isAlpha/isAlnum 을 \p{L}/\p{N} 로 구현
 //   - str.strip("{}") 은 양끝의 { } 문자를 모두 벗긴다 → stripChars
 
-function ensureSpaceAfterComma(text: string): string {
-  return text.replace(/,\s*/g, ", ");
+// 쉼표 뒤 공백은 Python 정규식 \s와 같은 글자들(JS \s와 달리 \x1c-\x1f·\x85 포함, \ufeff 제외) — HWPX 조립기
+// (lib/hwpx)도 글자마다 이 함수를 쓰므로 앱과 끝까지 같게 둔다.
+const COMMA_SPACES_RE =
+  /,[\t\n\x0b\x0c\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*/g;
+
+export function ensureSpaceAfterComma(text: string): string {
+  return text.replace(COMMA_SPACES_RE, ", ");
 }
 
 // 한/글 수식 편집기는 `<-`(공백 없음)를 왼쪽 화살표(←)로 읽는다 → `< -` 로 띄운다(따옴표 안 제외).

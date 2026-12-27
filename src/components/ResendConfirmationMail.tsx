@@ -1,46 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
+import {
+  RESEND_COOLDOWN_SECONDS as COOLDOWN_SECONDS,
+  clearResendCooldown,
+  readStoredCooldown,
+  startResendCooldown,
+} from "@/lib/resend-cooldown";
 
 // 인증 메일 재발송 버튼 — 60초 쿨다운(새로고침에도 유지) + 서버 429 반영.
 // 서버(/api/auth/resend-confirmation)가 IP·이메일 단위 제한으로 최종 방어하므로
 // 여기 쿨다운은 UX용 1차 저지선이다. 쿨다운은 이메일별로 적용된다(주소를
 // 바꿔 다시 보내는 정상 사용을 막지 않기 위해 — 남용은 서버 IP 제한이 잡는다).
+// 쿨다운 기록(localStorage — 이메일 평문)의 읽기·쓰기·기한 정리는 lib/resend-cooldown.ts,
+// 로그아웃 정리는 lib/web-convert/browser/sign-out.ts.
 
-const COOLDOWN_SECONDS = 60;
-const STORAGE_KEY = "mathocr_resend_confirm";
-
-type StoredCooldown = { email: string; until: number };
-
-function readStoredCooldown(): StoredCooldown | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredCooldown;
-    if (typeof parsed?.email !== "string" || typeof parsed?.until !== "number") {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-// 가입 직후처럼 "방금 발송됨"을 아는 시점에 쿨다운을 미리 걸어둔다.
-export function startResendCooldown(email: string, seconds = COOLDOWN_SECONDS) {
-  try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        email: email.trim().toLowerCase(),
-        until: Date.now() + seconds * 1000,
-      } satisfies StoredCooldown)
-    );
-  } catch {
-    // 저장 실패 시 서버 제한이 대신 막는다
-  }
-}
+// 가입 화면 등 다른 곳에서 이 자리에서 불러 쓰던 이름 그대로 내보낸다
+export { startResendCooldown };
 
 export default function ResendConfirmationMail({ email }: { email: string }) {
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -71,6 +48,20 @@ export default function ResendConfirmationMail({ email }: { email: string }) {
     }, 1000);
     return () => clearInterval(timer);
   }, [secondsLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 카운트다운이 0이 되는 순간 저장된 값(이메일 평문)을 지운다(L6). 처음 열 때의 0(복원 전)에서는 지우지 않도록,
+  // 한 번이라도 0보다 컸던 뒤에만 지운다.
+  const counted = useRef(false);
+  useEffect(() => {
+    if (secondsLeft > 0) {
+      counted.current = true;
+      return;
+    }
+    if (counted.current) {
+      counted.current = false;
+      clearResendCooldown(normalizedEmail);
+    }
+  }, [secondsLeft, normalizedEmail]);
 
   const onResend = useCallback(async () => {
     if (sending || secondsLeft > 0) return;

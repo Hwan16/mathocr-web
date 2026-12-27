@@ -7,6 +7,8 @@ import { AI_SOLUTION_RULE } from "@/lib/plans";
 // 피한다(전체 화면 팝업 금지, 2026-10-09 사용자 결정). 닫으면 같은 캠페인 키로는 다시 띄우지
 // 않는다. 캠페인을 바꿀 때는 CAMPAIGN 키와 문구만 바꾼다.
 const CAMPAIGN = "ai-solution-launch-2026-10";
+// 웹 변환이 열려 있을 때의 안내(2026-12-27) — 캠페인 키가 달라, 앞의 해설 안내를 닫은 사람도 이 안내는 한 번 본다. 닫힘일 때는 위 캠페인 그대로
+const CAMPAIGN_WEB = "web-convert-launch-2026-12";
 const DISMISS_KEY = "mathocr_announcement_dismissed";
 
 // 가격 문구 — 기념가 기간엔 "출시 기념가 문제당 +1크레딧"(D-040). '+'는 변환 1크레딧에 더해지는 값이라는 표시 —
@@ -15,17 +17,18 @@ const PRICE_TEXT = AI_SOLUTION_RULE.promoActive
   ? `${AI_SOLUTION_RULE.promoNote} 문제당 +${AI_SOLUTION_RULE.current}크레딧`
   : `문제당 +${AI_SOLUTION_RULE.current}크레딧`;
 
-export default function AnnouncementBar() {
+export default function AnnouncementBar({ webOpen = false }: { webOpen?: boolean }) {
   // 첫 렌더에서는 보이고(서버 HTML과 동일), 마운트 후 닫은 기록이 있으면 접는다.
   const [visible, setVisible] = useState(true);
+  const campaign = webOpen ? CAMPAIGN_WEB : CAMPAIGN;
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(DISMISS_KEY) === CAMPAIGN) setVisible(false);
+      if (localStorage.getItem(DISMISS_KEY) === campaign) setVisible(false);
     } catch {
       /* 사생활 보호 모드 등 — 그냥 보여 준다 */
     }
-  }, []);
+  }, [campaign]);
 
   // 앵커 착지 보정: 배너가 보이는 동안 그 높이를 html의 --announcement-h 로 알린다(globals.css scroll-padding-top).
   const ref = useRef<HTMLDivElement>(null);
@@ -43,7 +46,7 @@ export default function AnnouncementBar() {
   const dismiss = () => {
     setVisible(false);
     try {
-      localStorage.setItem(DISMISS_KEY, CAMPAIGN);
+      localStorage.setItem(DISMISS_KEY, campaign);
     } catch {
       /* ignore */
     }
@@ -58,18 +61,28 @@ export default function AnnouncementBar() {
     >
       <div className="max-w-screen-2xl mx-auto px-4 md:px-6 lg:px-12 min-h-11 py-2 flex items-center gap-3">
         <a
-          href="#ai-solution"
+          href={webOpen ? "#guide" : "#ai-solution"}
           className="group flex-1 min-w-0 flex flex-wrap items-center gap-x-2.5 md:gap-x-3 gap-y-1 text-[12px] md:text-sm"
         >
           <span className="inline-flex items-center gap-1 rounded-full bg-white/15 ring-1 ring-white/30 px-2.5 py-0.5 text-[11px] font-bold tracking-wide whitespace-nowrap">
-            💡 NEW
+            {webOpen ? "NEW" : "💡 NEW"}
           </span>
-          <span className="font-semibold whitespace-nowrap">해설 생성 기능 출시</span>
-          {/* 폰에서는 한 줄로: 긴 설명 대신 가격만 */}
-          <span className="hidden md:inline text-white/85">
-            해설 PDF가 없어도 문제 변환부터 해설까지 한 번에 · {PRICE_TEXT}
-          </span>
-          <span className="md:hidden text-white/85 whitespace-nowrap">{PRICE_TEXT}</span>
+          {webOpen ? (
+            <>
+              {/* 웹 변환 안내 — 설명은 한 문장, 이모지 없음. 사용법(#guide)으로 이어진다 */}
+              <span className="font-semibold whitespace-nowrap">이제 웹에서도 변환돼요</span>
+              <span className="hidden md:inline text-white/85">프로그램 설치 없이 윈도우·맥·휴대폰 어디서나</span>
+            </>
+          ) : (
+            <>
+              <span className="font-semibold whitespace-nowrap">해설 생성 기능 출시</span>
+              {/* 폰에서는 한 줄로: 긴 설명 대신 가격만 */}
+              <span className="hidden md:inline text-white/85">
+                해설 PDF가 없어도 문제 변환부터 해설까지 한 번에 · {PRICE_TEXT}
+              </span>
+              <span className="md:hidden text-white/85 whitespace-nowrap">{PRICE_TEXT}</span>
+            </>
+          )}
           <span className="hidden lg:inline-flex items-center gap-1 font-semibold underline-offset-4 group-hover:underline whitespace-nowrap">
             자세히 보기
             <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>

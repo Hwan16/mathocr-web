@@ -1,7 +1,7 @@
 import { getAuthUser } from "@/lib/supabase/auth-helper";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clampInt } from "@/lib/pagination";
-import { PLANS } from "@/lib/plans";
+import { planByPaidAmount } from "@/lib/plans";
 import { NextRequest, NextResponse } from "next/server";
 
 async function requireAdmin() {
@@ -18,13 +18,6 @@ async function requireAdmin() {
   if (profile?.role !== "admin") return null;
   return user;
 }
-
-// 결제 금액 → 플랜 이름. payments에 플랜 칼럼이 없어 금액으로 역판별한다
-// (통계 탭의 planIdByPrice와 같은 방식). 가격 개편 이전 결제는 매칭되지 않으므로
-// 그때는 플랜명 없이 금액만 보여준다.
-const PLAN_NAME_BY_PRICE = new Map<number, string>(
-  PLANS.map((p) => [p.price, p.name])
-);
 
 // payments는 "결제"만이 아니라 크레딧 증감 이력 전체가 적재되는 테이블이다.
 // 거래 ID 접두사로 무엇 때문에 생긴 행인지 구분한다.
@@ -142,7 +135,9 @@ export async function GET(request: NextRequest) {
       withdrawn: p.user_id === null,
       amount: p.amount,
       credits_added: p.credits_added,
-      plan_name: PLAN_NAME_BY_PRICE.get(p.amount) ?? null,
+      // payments에 플랜 칼럼이 없어 금액으로 역판별(원래 가격·기념가 모두 — lib/plans.ts).
+      // 알려진 가격이 아닌 행(그 전 가격·부분 환불 등)은 플랜명 없이 금액만 보여준다.
+      plan_name: planByPaidAmount(p.amount)?.name ?? null,
       kind: classify(p.pg_transaction_id, p.amount),
       pg_transaction_id: p.pg_transaction_id,
       status: p.status,

@@ -10,7 +10,7 @@ import { claimSignupCredits } from "@/lib/signup-credits";
 import { claimPendingMarketingConsent } from "@/lib/marketing-consent";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { isRetiredSignupPromo } from "@/lib/promo";
-import { SIGNUP_FREE_CREDITS } from "@/lib/plans";
+import { signupGrantCreditsAt } from "@/lib/plans";
 import { NextRequest, NextResponse } from "next/server";
 
 // IP당 가입 시도 제한 (B3 — 무료 크레딧 파밍 봇 방어의 1차 저지선).
@@ -37,7 +37,11 @@ type SignupBody = {
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
+  // 인증 뒤 로그인하고 돌아갈 화면 — 아래 허용 목록에 있는 값만 쓴다
+  redirect?: string;
 };
+
+const SIGNUP_REDIRECT_ALLOWED: readonly string[] = ["/convert"];
 
 function getClientIp(request: NextRequest): string | null {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -277,7 +281,9 @@ export async function POST(request: NextRequest) {
       // 이메일 인증(Confirm email)이 켜진 경우, 인증 링크 클릭 후 로그인
       // 페이지로 돌려보낸다. (Supabase Auth의 Redirect URLs 허용 목록에
       // 이 경로가 등록되어 있어야 한다.)
-      emailRedirectTo: `${request.nextUrl.origin}/auth/login?confirmed=1`,
+      emailRedirectTo: `${request.nextUrl.origin}/auth/login?confirmed=1${
+        SIGNUP_REDIRECT_ALLOWED.includes(body.redirect ?? "") ? `&redirect=${body.redirect}` : ""
+      }`,
       data: {
         consent_version: CONSENT_VERSION,
         consent_terms: true,
@@ -433,7 +439,8 @@ export async function POST(request: NextRequest) {
       : "회원가입이 완료되었습니다.",
     // 인증 후 지급으로 바뀌었으므로(0027), 인증 대기 상태에서는 "지급될 예정"의
     // 의미다. 실제 잔액은 인증 후 첫 로그인 시점에 생긴다.
-    credits: SIGNUP_FREE_CREDITS + promoBonusCredits,
+    // 지급과 같은 판정(가입 시각 → 10 또는 전환 시각 전 15, plans.ts) — 방금 가입한 계정이라 가입 시각은 지금이다.
+    credits: signupGrantCreditsAt(data.user?.created_at ?? new Date().toISOString()) + promoBonusCredits,
     credits_pending_verification: needsConfirmation,
     promo_applied: promoApplied,
     // 인증 후 지급 대기 중인 코드 존재 여부 — 가입 화면이 안내 문구에 사용.

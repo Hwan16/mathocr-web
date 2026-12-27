@@ -241,7 +241,7 @@ export default function EquationDictionary({
               {signupFreeCredits}문제 무료로 해보기
             </a>
             <a
-              href="/#guide"
+              href="/help/program-guide"
               onClick={() => trackEvent("cta_click", { label: "guide_video", location: "help_eq_nudge" })}
               className="text-[13px] px-3.5 py-2 rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
             >

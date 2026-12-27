@@ -33,3 +33,26 @@ export async function getAuthUser(): Promise<User | null> {
   const { data: { user } } = await supabase.auth.getUser();
   return user;
 }
+
+/**
+ * Bearer 토큰(데스크톱 앱)만 받는다 — 쿠키 세션은 보지 않는다.
+ * 앱 전용 통로(크레딧 차감·변환 완료·OCR 프록시·오류 로그)가 웹 쿠키로 불려 웹 무료 상한을 돌아가지 못하게 한다.
+ */
+export async function getBearerAuthUser(): Promise<User | null> {
+  const headerStore = await headers();
+  const authorization = headerStore.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return null;
+
+  const token = authorization.slice(7).trim();
+  if (!token) return null;
+  const supabase = createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { autoRefreshToken: false, persistSession: false },
+    }
+  );
+  const { data: { user } } = await supabase.auth.getUser();
+  return user;
+}

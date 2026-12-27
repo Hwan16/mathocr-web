@@ -21,8 +21,11 @@ import {
   usableResponse,
 } from "./ocr-claude.ts";
 import {
+  PROBLEM_CLAUDE_ONLY_OCR_TEXT,
+  PROBLEM_PROMPT_APP_ORIGINAL,
   PROBLEM_PROMPT_BASE_SHA256,
   PROBLEM_PROMPT_SONNET_5_5,
+  PROBLEM_USER_PROMPT_TEMPLATE,
   SOLUTION_PROMPT_BASE_SHA256,
   SOLUTION_PROMPT_SONNET_5_5,
 } from "./ocr-prompts.ts";
@@ -35,6 +38,16 @@ test("서버 완성본 지시문은 현행 앱 프롬프트에서 파생된 것�
   // 앱 프롬프트가 바뀌어 새 해시가 현행이 되면 ocr-prompts.ts 를 다시 내보내야 한다
   assert.deepEqual(promptInfoByHash(PROBLEM_PROMPT_BASE_SHA256), CURRENT_PROBLEM);
   assert.deepEqual(promptInfoByHash(SOLUTION_PROMPT_BASE_SHA256), CURRENT_SOLUTION);
+});
+
+test("웹용 앱 원문 지시문은 서버가 아는 현행 문제 지시문과 같은 바이트다", () => {
+  // 4.6 폴백의 system 으로 그대로 보내므로, 앱이 보내던 것과 한 글자도 다르면 안 된다
+  assert.equal(sha256Hex(PROBLEM_PROMPT_APP_ORIGINAL), PROBLEM_PROMPT_BASE_SHA256);
+  assert.deepEqual(classifySystemPrompt(PROBLEM_PROMPT_APP_ORIGINAL), CURRENT_PROBLEM);
+  // 앱의 str.format 대신 자리표시 하나만 바꾼다
+  assert.equal(PROBLEM_USER_PROMPT_TEMPLATE.split("{ocr_text}").length, 2);
+  assert.ok(!PROBLEM_USER_PROMPT_TEMPLATE.replace("{ocr_text}", "").includes("{"));
+  assert.ok(PROBLEM_CLAUDE_ONLY_OCR_TEXT.startsWith("(Mathpix OCR 실패"));
 });
 
 test("허용 목록에 없는 프롬프트는 거부, env 추가 해시는 구세대로 취급", () => {

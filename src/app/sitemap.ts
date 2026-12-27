@@ -9,7 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: `${SITE_URL}/`,
-      lastModified: "2026-09-25",
+      lastModified: "2026-12-28",
       changeFrequency: "weekly",
       priority: 1,
     },
@@ -21,33 +21,39 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/help/exam-paper-template`,
-      lastModified: "2026-11-13",
+      lastModified: "2026-12-28",
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${SITE_URL}/help/wrong-answer-note`,
-      lastModified: "2026-10-25",
+      lastModified: "2026-12-28",
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${SITE_URL}/help/math-exam-to-hwp`,
-      lastModified: "2026-10-14",
+      lastModified: "2026-12-28",
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${SITE_URL}/help/hwp-equation`,
-      lastModified: "2026-10-14",
+      lastModified: "2026-12-28",
       changeFrequency: "monthly",
       priority: 0.6,
     },
     {
       url: `${SITE_URL}/help/latex-to-hwp`,
-      lastModified: "2026-10-14",
+      lastModified: "2026-12-28",
       changeFrequency: "monthly",
       priority: 0.6,
+    },
+    {
+      url: `${SITE_URL}/help/program-guide`,
+      lastModified: "2026-12-28",
+      changeFrequency: "monthly",
+      priority: 0.5,
     },
     {
       url: `${SITE_URL}/report`,
@@ -69,13 +75,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/terms`,
-      lastModified: "2026-08-26",
+      lastModified: "2026-12-28",
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${SITE_URL}/privacy`,
-      lastModified: "2026-07-22",
+      lastModified: "2026-12-28",
       changeFrequency: "yearly",
       priority: 0.3,
     },

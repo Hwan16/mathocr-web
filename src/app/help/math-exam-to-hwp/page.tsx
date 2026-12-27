@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SIGNUP_FREE_CREDITS } from "@/lib/plans";
+import { SIGNUP_FREE_CREDITS, perUnitRange } from "@/lib/plans";
 import { articleSeoMetadata } from "@/lib/articles";
 import TrackedLink from "@/components/TrackedLink";
 import ArticleShell from "@/components/article/ArticleShell";
@@ -10,8 +10,10 @@ import ExamCostCalculator from "@/components/article/ExamCostCalculator";
 // ⚠️ 이 글의 사실관계 근거(2026-10-14):
 //  - 외주 단가 400~1,300원/문제: 사용자 시세 확인(문제 길이에 따라). 바뀌면 여기와 계산기 힌트를 함께 고칠 것.
 //  - 직접 타이핑 시간: 실측이 없어 '예시'로만 쓰고 계산기에서 방문자가 바꾸게 했다.
-//  - 우리 요금·기능: lib/plans.ts(140~199원, 그림 무료, 해설 1크레딧), lib/faqs.ts(50문제, 실패 시 차감 없음, 박스).
+//  - 우리 요금·기능: lib/plans.ts(문제당 단가는 perUnitRange(), 그림 무료, 해설 1크레딧), lib/faqs.ts(50문제, 실패 시 차감 없음, 박스).
 //  - 경쟁사 이름·우열 비교는 쓰지 않는다(표시광고법 — 검증 가능한 비교 시험 자료 없음).
+
+const UNIT = perUnitRange();
 
 export const metadata: Metadata = {
   title: "수학 시험지 PDF를 한글(HWP)로 옮기는 3가지 방법 — 직접 타이핑·외주·변환 프로그램 비교",
@@ -378,7 +380,7 @@ export default function MathExamToHwpPage() {
             ))}
           </ul>
           <p className="text-[13.5px] text-blue-200/75 mt-5">
-            문제당 140~199원(요금제별) · 한 번에 최대 50문제 · Windows + 정품 한글(2014 이상 권장) 필요
+            문제당 {UNIT.min}~{UNIT.max}원(요금제별) · 한 번에 최대 50문제 · Windows + 정품 한글(2014 이상 권장) 필요
           </p>
         </EndBand>
       </article>

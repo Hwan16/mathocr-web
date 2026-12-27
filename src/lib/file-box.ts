@@ -86,17 +86,87 @@ export function isShareToken(raw: string): boolean {
   return /^[A-Za-z0-9_-]{32}$/.test(raw);
 }
 
+/** 이름이 점·공백뿐이거나 정리하면 비어 쓸 수 없을 때의 이름 — 웹 exam-name.ts 의 DEFAULT_EXAM_NAME 과 같다 */
+const DEFAULT_FILE_STEM = "시험지";
+/** 확장자까지 합친 이름 길이 한도(UTF-16 코드 단위) */
+const MAX_FILE_NAME_UNITS = 120;
+/** Windows 예약 이름(점 뒤에 확장자가 붙어도 예약) — 웹 exam-name.ts 의 RESERVED 와 같은 규칙 */
+const RESERVED_FILE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
+/** UTF-16 코드 단위가 max 를 넘지 않게 코드 포인트 단위로 자른다(그림 문자 한가운데를 가르지 않는다) */
+function cutUnits(text: string, max: number): string {
+  let units = 0;
+  let out = "";
+  for (const ch of text) {
+    if (units + ch.length > max) break;
+    units += ch.length;
+    out += ch;
+  }
+  return out;
+}
+
 /** 받을 때 쓰는 파일 이름 — 경로·제어 문자를 빼고 길이를 줄이고 확장자를 보장한다. */
 export function sanitizeFileName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  let name = raw.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
-  if (!name) return null;
-  if (!/\.hwpx?$/i.test(name)) name += ".hwp";
-  if (name.length > 120) {
-    const ext = name.match(/\.hwpx?$/i)?.[0] ?? ".hwp";
-    name = name.slice(0, 120 - ext.length).trim() + ext;
-  }
-  return name;
+  // 글자 방향을 뒤집는 제어문자(U+202A–202E, U+2066–2069, 방향 표시 U+200E·U+200F·U+061C)는
+  // 이름을 다른 확장자처럼 보이게 꾸밀 수 있어 뺀다(소스에는 눈에 안 보이는 글자를 그대로 두지 않는다 — 이스케이프)
+  const cleaned = raw
+    .replace(/[\u{202a}-\u{202e}\u{2066}-\u{2069}\u{200e}\u{200f}\u{061c}]/gu, "")
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return null;
+  const hasExt = /\.hwpx?$/i.test(cleaned);
+  const ext = hasExt ? (cleaned.match(/\.hwpx?$/i)?.[0] ?? ".hwp") : ".hwp";
+  let stem = hasExt ? cleaned.slice(0, -ext.length) : cleaned;
+  // 길이는 코드 포인트 경계에서(확장자 몫을 빼고). 자르다 남은 글자 이음(ZWJ)·끝의 점·공백은 뗀다 — Windows 는 이름 끝의 점·공백을 지운다
+  stem = cutUnits(stem, MAX_FILE_NAME_UNITS - ext.length)
+    .replace(/\u{200d}+$/u, "")
+    .replace(/[.\s]+$/u, "");
+  // 점·공백뿐이던 이름("...", ".hwp")은 기본 이름으로
+  if (!stem) stem = DEFAULT_FILE_STEM;
+  const dot = stem.indexOf(".");
+  const base = dot < 0 ? stem : stem.slice(0, dot);
+  if (RESERVED_FILE_NAME.test(base.trimEnd())) stem = `${base}_${dot < 0 ? "" : stem.slice(dot)}`;
+  return stem + ext;
+}
+
+// ── 웹 변환 번호 연결(A3b) ──
+/** 웹 변환 화면이 파일함에 보관할 때 app_version 에 넣는 값(앱은 앱 버전을 넣는다) */
+export const WEB_APP_VERSION = "web";
+/** 표준 UUID 모양(8-4-4-4-12 16진수) — 36자 하이픈 덩어리 같은 값이 DB 조회 오류(503)로 가지 않게 */
+const CONVERSION_ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 요청의 변환 번호 — 모양이 맞을 때만 돌려준다(내 변환인지 DB 에서 확인할 대상) */
+export function wellFormedConversionId(raw: unknown): string | null {
+  return typeof raw === "string" && CONVERSION_ID_SHAPE.test(raw) ? raw : null;
+}
+
+export type ConversionLink =
+  /** 이 번호로 잇는다(null = 이음 없이 보관) */
+  | { action: "link"; conversionId: string | null }
+  /** 웹이 보낸 변환 번호가 이 계정의 변환이 아니다 — 거절(403 conversion_not_owned) */
+  | { action: "reject" }
+  /** 웹인데 내 변환인지 확인하지 못했다(DB 오류) — 일시 오류로 다시 시도 */
+  | { action: "retry" };
+
+/**
+ * 파일함 보관을 시작할 때 변환 이력과 잇는 규칙. ownedId: 이 계정의 변환 중 그 번호가 있으면 그 번호(없으면 null).
+ *  · 웹 + 모양이 맞는 번호 + 내 변환이 아님 → 거절. 예전에는 조용히 이음 없이 보관해 '다른 계정의 변환 번호로 보관 시도'가 흔적 없이 지나갔다.
+ *  · 앱·번호 없음·모양이 틀림 → 예전 그대로(남의 번호를 붙이지는 않고, 이음 없이 보관한다).
+ */
+export function decideConversionLink(input: {
+  appVersion: unknown;
+  conversionId: unknown;
+  ownedId: string | null;
+  lookupFailed: boolean;
+}): ConversionLink {
+  const wanted = wellFormedConversionId(input.conversionId);
+  if (wanted === null) return { action: "link", conversionId: null };
+  const web = input.appVersion === WEB_APP_VERSION;
+  if (input.lookupFailed) return web ? { action: "retry" } : { action: "link", conversionId: null };
+  if (input.ownedId !== null) return { action: "link", conversionId: input.ownedId };
+  return web ? { action: "reject" } : { action: "link", conversionId: null };
 }
 
 export function toCount(raw: unknown, max = 10_000): number {

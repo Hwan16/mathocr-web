@@ -93,6 +93,9 @@ const CSP_ENFORCED = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // 오픈소스 고지 목록을 만들 때만 켠다(`npm run oss:list`) — 브라우저 묶음에 실제로 어떤 패키지가
+  // 들어갔는지는 소스맵으로 확인한다. 평소 빌드·배포에는 소스맵을 만들지 않는다(기본값 그대로).
+  productionBrowserSourceMaps: process.env.OSS_SOURCEMAPS === "1",
   async headers() {
     return [
       {

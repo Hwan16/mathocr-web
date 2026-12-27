@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AI_SOLUTION_RULE, SIGNUP_FREE_CREDITS, SIGNUP_FREE_VALIDITY_DAYS } from "@/lib/plans";
+import { AI_SOLUTION_RULE, SIGNUP_FREE_CREDITS, SIGNUP_FREE_VALIDITY_DAYS, perUnitRange } from "@/lib/plans";
 import { articleSeoMetadata } from "@/lib/articles";
 import TrackedLink from "@/components/TrackedLink";
 import ArticleShell from "@/components/article/ArticleShell";
@@ -26,6 +26,7 @@ const LOC = "wrong_note";
 
 const SOLUTION_PRICE = AI_SOLUTION_RULE.current;
 const FREE_WITH_SOLUTION = Math.floor(SIGNUP_FREE_CREDITS / (1 + SOLUTION_PRICE));
+const UNIT = perUnitRange();
 
 export const metadata: Metadata = {
   title: "수학 오답노트 양식(한글 HWP) 무료 — 틀린 문제마다 개념·풀이·틀린 이유를 한 장에",
@@ -315,7 +316,7 @@ export default function WrongAnswerNotePage() {
             방법입니다. 시험 문제는 반 전체가 같으니 <strong className="text-zinc-900">변환은 한 번이면 됩니다.</strong>
           </p>
           <p className="text-[14px] text-zinc-500 mb-10 break-keep">
-            AI MathOCR은 Windows에 설치하는 프로그램이고, PC에 정품 한/글(2014 이상 권장)이 있어야 합니다.
+            AI MathOCR의 PC 프로그램은 Windows에 설치해 쓰며, PC에 정품 한/글(2014 이상 권장)이 있어야 합니다.
           </p>
 
           <ol className="space-y-10">
@@ -416,7 +417,7 @@ export default function WrongAnswerNotePage() {
               </span>
             </div>
           </div>
-          <p className="text-[13px] text-zinc-500 mt-3">1크레딧은 요금제에 따라 약 140~199원입니다.</p>
+          <p className="text-[13px] text-zinc-500 mt-3">1크레딧은 요금제에 따라 약 {UNIT.min}~{UNIT.max}원입니다.</p>
         </Section>
 
         <PromoInline location={LOC} />
@@ -483,7 +484,7 @@ export default function WrongAnswerNotePage() {
               시험지로 {SIGNUP_FREE_CREDITS}문제 무료 변환해 보기
             </TrackedLink>
             <TrackedLink
-              href="/#guide"
+              href="/help/program-guide"
               label="guide_video"
               location={`${LOC}_bottom`}
               className="text-[15px] px-5 py-3 rounded-lg text-center border border-white/30 text-white hover:bg-white/10 transition-colors"

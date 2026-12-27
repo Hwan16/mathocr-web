@@ -111,7 +111,8 @@ export async function GET(request: NextRequest) {
       console.error("[outage-notice] conversions query failed", { error: convError.message });
       return NextResponse.json({ error: "conversions query failed" }, { status: 500 });
     }
-    for (const c of convs ?? []) if (c.status === "started") pendingRefund.add(c.id);
+    // 'cancelling' = 웹 변환의 '그만두는 중' — 아직 정산(환불) 전
+    for (const c of convs ?? []) if (c.status === "started" || c.status === "cancelling") pendingRefund.add(c.id);
   }
 
   const { data: profiles } = members.length

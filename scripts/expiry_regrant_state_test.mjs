@@ -76,7 +76,8 @@ const {
 // 상수 (route.ts 와 같은 값 — 여기 값이 틀어지면 테스트가 먼저 깨진다)
 // ─────────────────────────────────────────────────────────────────────────────
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PROMO_CREDITS = 30;
+const PROMO_CREDITS = 10; // re_earlybird 지급 수 (0033)
+const MIN_LOST = 7; // 이 값 이상 남기고 만료해야 대상 (2026-12-27)
 const VALIDITY_DAYS = 7;
 const MAX_MAIL_DISPATCHES = 5;
 const MAX_MAIL_ATTEMPTS_HARD = 8;
@@ -151,7 +152,7 @@ class FakeMailer {
     if (mode === "kill") throw new ProcessKill(`mailer.send#${n}`);
     if (mode === "reject") return false; // 접수 자체 실패 — 메일도, 멱등 기록도 없다
 
-    this.delivered.push({ to, key: idempotencyKey, at: this.clock.now, subject });
+    this.delivered.push({ to, key: idempotencyKey, at: this.clock.now, subject, html });
     // 접수된 순간 Resend 쪽에는 200 이 기록된다 — 응답이 유실돼도 재요청은 그 200 을 본다.
     this.idem.set(idempotencyKey, { at: this.clock.now, ok: true });
     return mode !== "accepted_then_lost";
@@ -172,10 +173,15 @@ class FakeGrants {
   constructor(clock) {
     this.clock = clock;
     this.redeemed = new Map(); // userId -> created_at ISO
+    this.counts = new Map(); // userId -> promo_redemptions.credits_granted (없으면 PROMO_CREDITS)
     this.successes = new Map(); // userId -> 성공 지급 횟수 (과지급 감시용)
     this.calls = 0;
     this.latency = 0;
     this.mode = () => "ok";
+    this.amount = PROMO_CREDITS; // RPC 가 알려 주는 지급 수. undefined = 응답에 없음
+  }
+  countOf(userId) {
+    return this.counts.has(userId) ? this.counts.get(userId) : PROMO_CREDITS;
   }
   async redeem(userId) {
     const n = ++this.calls;
@@ -202,6 +208,7 @@ class FakeGrants {
     return {
       result: {
         success: true,
+        credits_granted: this.amount,
         expires_at: new Date(this.clock.now + VALIDITY_DAYS * DAY_MS).toISOString(),
       },
       rpcError: null,
@@ -245,9 +252,9 @@ async function runCron(world) {
   const nowMs = world.clock.now;
   const nowIso = new Date(nowMs).toISOString();
 
-  // (1) 후보 수집 — 미지급 + 이메일 인증 + 손실 10크레딧 이상 (실행 시작 시점 기준)
+  // (1) 후보 수집 — 미지급 + 이메일 인증 + 손실 MIN_LOST 이상 (실행 시작 시점 기준)
   const targets = users.filter(
-    (u) => u.confirmed !== false && !grants.redeemed.has(u.id) && u.credits >= 10
+    (u) => u.confirmed !== false && !grants.redeemed.has(u.id) && u.credits >= MIN_LOST
   );
 
   // (2) 재시도 큐 스냅샷 — 마커가 남아 있는 계정 (id 오름차순)
@@ -263,7 +270,7 @@ async function runCron(world) {
 
   // (3) 미발송 재시도
   for (const row of retryQueue) {
-    const { outcome } = await runRetryRow(deps, row, grants.redeemed.get(row.id), PROMO_CREDITS);
+    const { outcome } = await runRetryRow(deps, row, grants.redeemed.get(row.id), grants.countOf(row.id));
     record(world, row.id, `retry:${outcome}`);
   }
 
@@ -278,7 +285,7 @@ async function runCron(world) {
         expires_at: p.expiresAt,
         mail: p.optIn === true,
       },
-      { nowMs, nowIso, grantCredits: PROMO_CREDITS, validityDays: VALIDITY_DAYS }
+      { nowMs, nowIso, validityDays: VALIDITY_DAYS }
     );
     record(world, p.id, `grant:${outcome.kind}${outcome.kind === "granted" ? `/${outcome.mail}` : ""}`);
   }
@@ -354,7 +361,7 @@ function optInUser(id = "u1") {
     email: `${id}@example.com`,
     optIn: true,
     confirmed: true,
-    credits: 15,
+    credits: 9, // 옛 기준(10개 이상)이면 빠졌을 계정
     expiresAt: new Date(Date.UTC(2026, 6, 20)).toISOString(),
   };
 }
@@ -794,18 +801,100 @@ test("발송 접수 실패(reject)는 재시도되고 5회 실제 도달 후 포
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
+// G2. 메일에 적는 수 = 실제로 지급한 수 (2026-12-27, 15 → 10)
+// ═════════════════════════════════════════════════════════════════════════════
+const SUBJECT = (n) => `(광고) [AI MathOCR] 만료된 크레딧 대신 새 ${n}크레딧을 드렸어요`;
+const bodyCount = (html) => /새 크레딧 (\d+)개/.exec(html)?.[1];
+
+test("신규 지급: 제목·본문의 수는 RPC 가 알려 준 지급 수(10)", async () => {
+  const world = makeWorld([optInUser()]);
+  await runCronSafe(world);
+  const [mail] = world.mailer.deliveredTo("u1@example.com");
+  assert.equal(mail.subject, SUBJECT(10));
+  assert.equal(bodyCount(mail.html), "10");
+  assert.match(mail.html, /보유하셨던 크레딧 <strong>9개<\/strong>/);
+  assertInvariants(world);
+});
+
+test("신규 지급: RPC 가 다른 수(12)를 알려 주면 메일도 12 — 10을 따로 적어 두지 않았다", async () => {
+  const world = makeWorld([optInUser()]);
+  world.grants.amount = 12;
+  await runCronSafe(world);
+  const [mail] = world.mailer.deliveredTo("u1@example.com");
+  assert.equal(mail.subject, SUBJECT(12));
+  assert.equal(bodyCount(mail.html), "12");
+  assertInvariants(world);
+});
+
+test("0033 전에 15개를 받고 메일만 밀린 계정의 재시도 메일은 15 (지금 코드 수 10이 아니라)", async () => {
+  const world = makeWorld([optInUser()]);
+  world.grants.redeemed.set("u1", new Date(world.clock.now).toISOString());
+  world.grants.successes.set("u1", 1);
+  world.grants.counts.set("u1", 15);
+  world.markers.rows.set("u1", {
+    lost: 12,
+    lost_at: "2026-07-20T00:00:00.000Z",
+    new_expires: "2026-07-29T00:00:00.000Z",
+    queued_at: new Date(world.clock.now).toISOString(),
+  });
+  await runCronSafe(world);
+  const [mail] = world.mailer.deliveredTo("u1@example.com");
+  assert.equal(mail.subject, SUBJECT(15));
+  assert.equal(bodyCount(mail.html), "15");
+  assertInvariants(world);
+});
+
+test("지급 응답에 지급 수가 없으면 보내지 않고, 정정한 만료일로 마커를 남겨 다음 실행이 보낸다", async () => {
+  const world = makeWorld([optInUser()]);
+  world.grants.amount = undefined;
+  await runCronSafe(world);
+  assert.equal(world.outcomes.get("u1").at(-1), "grant:granted/deferred");
+  assert.equal(world.mailer.calls, 0, "몇 개인지 모르면 광고 메일을 보내지 않는다");
+  const kept = world.markers.get("u1");
+  assert.equal(kept.new_expires, new Date(world.clock.now + VALIDITY_DAYS * DAY_MS).toISOString());
+  assert.equal(kept.attempts, undefined, "보내지 않았으니 시도 횟수도 안 올린다");
+
+  nextDay(world);
+  await runCronSafe(world);
+  assert.equal(world.mailer.deliveredTo("u1@example.com")[0].subject, SUBJECT(10));
+  assert.equal(world.markers.get("u1"), null);
+  assertInvariants(world);
+});
+
+for (const bad of [null, undefined, 0, -10, 2.5, "10"]) {
+  test(`재시도: 지급 기록의 지급 수가 ${JSON.stringify(bad)} 이면 보류(마커 유지·시도 횟수 그대로)`, async () => {
+    const world = makeWorld([optInUser()]);
+    const due = { lost: 9, lost_at: "2026-07-20T00:00:00.000Z", new_expires: "2026-07-29T00:00:00.000Z", attempts: 1 };
+    world.markers.rows.set("u1", { ...due });
+    const r = await runRetryRow(
+      world.deps,
+      { id: "u1", email: "u1@example.com", marketing_opt_in: true, regrant_mail_due: { ...due } },
+      new Date(world.clock.now).toISOString(),
+      bad
+    );
+    assert.equal(r.outcome, "deferred");
+    assert.equal(world.mailer.calls, 0);
+    assert.deepEqual(world.markers.get("u1"), due);
+  });
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
 // H. 후보 수집 (GET ?dry=1) — 누구에게 주고 누구를 빼는가 (2026-12-03 추가)
 //    가짜 DB(메모리 테이블 + 필터 체인)로 라우트의 수집 단계를 그대로 돌린다.
 //    dry-run 은 지급·메일 없이 수집 결과만 돌려주므로 실제 실행과 같은 판정을 본다.
 // ═════════════════════════════════════════════════════════════════════════════
-function makeFakeDb(tables, { confirmed = new Set(), failTable = null } = {}) {
+function makeFakeDb(tables, { confirmed = new Set(), failTable = null, rpc = null } = {}) {
   function from(table) {
     const filters = [];
     let range = null;
     let limit = null;
     let single = false;
+    let columns = null; // select 에 적은 칸만 돌려준다 — 라우트가 칸을 빠뜨리면 시험이 잡는다
+    let patch = null;
+    const pick = (row) => (columns ? Object.fromEntries(columns.map((c) => [c, row[c]])) : row);
     const b = {
-      select: () => b,
+      select: (cols) => ((columns = cols.split(",").map((c) => c.trim())), b),
+      update: (values) => ((patch = values), b),
       eq: (c, v) => (filters.push((r) => r[c] === v), b),
       gt: (c, v) => (filters.push((r) => r[c] > v), b),
       gte: (c, v) => (filters.push((r) => r[c] >= v), b),
@@ -825,8 +914,13 @@ function makeFakeDb(tables, { confirmed = new Set(), failTable = null } = {}) {
           return Promise.resolve({ data: null, error: { message: `${table} 조회 실패(주입)` } }).then(resolve, reject);
         }
         let rows = (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+        if (patch) {
+          for (const r of rows) Object.assign(r, clone(patch));
+          return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+        }
         if (range) rows = rows.slice(range[0], range[1] + 1);
         if (limit !== null) rows = rows.slice(0, limit);
+        rows = rows.map(pick);
         const data = single ? rows[0] ?? null : rows;
         return Promise.resolve({ data, error: null }).then(resolve, reject);
       },
@@ -835,6 +929,10 @@ function makeFakeDb(tables, { confirmed = new Set(), failTable = null } = {}) {
   }
   return {
     from,
+    rpc: async (name, args) => {
+      assert.ok(rpc, `가짜 DB 에 rpc 를 주지 않았다: ${name}`);
+      return rpc(name, args);
+    },
     auth: {
       admin: {
         getUserById: async (id) => ({
@@ -858,7 +956,7 @@ function regrantWorld({ failTable = null } = {}) {
   });
   const ids = ["free", "paid", "promo_only", "refunded", "paid_granted"];
   const tables = {
-    promo_codes: [{ id: "re", code: "re_earlybird", credits: 15, validity_days: 7, is_active: false }],
+    promo_codes: [{ id: "re", code: "re_earlybird", credits: PROMO_CREDITS, validity_days: 7, is_active: false }],
     profiles: ids.map(profile),
     promo_redemptions: [
       { promo_code_id: "re", user_id: "paid_granted", normalized_email: "paid_granted@example.com" },
@@ -901,6 +999,81 @@ test("결제 이력(완료·금액>0)이 있는 계정은 재지급 대상에서
   assert.equal(byId.paid_granted.skip, "already_granted", "이미 받은 계정은 기존 사유가 우선");
 
   assert.equal(res.body.grantCount, 3);
+});
+
+test("손실 6크레딧은 대상이 아니고 7크레딧부터 대상 (2026-12-27)", async () => {
+  const expired = new Date(Date.now() - DAY_MS).toISOString();
+  const profile = (id, credits) => ({ id, email: `${id}@example.com`, credits, expires_at: expired, marketing_opt_in: true, regrant_mail_due: null });
+  const res = await dryRunWith(
+    makeFakeDb(
+      {
+        promo_codes: [{ id: "re", code: "re_earlybird", credits: PROMO_CREDITS, validity_days: 7, is_active: false }],
+        profiles: [profile("six", 6), profile("seven", 7), profile("nine", 9), profile("zero", 0)],
+        promo_redemptions: [],
+        payments: [],
+      },
+      { confirmed: new Set(["six", "seven", "nine", "zero"]) }
+    )
+  );
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.minLost, MIN_LOST);
+  assert.deepEqual(res.body.recipients.map((r) => [r.email, r.grant]), [["seven@example.com", true], ["nine@example.com", true]]);
+});
+
+// 실제 실행(GET) — 신규 지급은 RPC 응답의 지급 수, 밀린 메일은 지급 기록의 지급 수를 메일에 적는다.
+test("실제 실행: 밀린 메일은 그때 지급한 수(15), 새 지급은 이번 지급 수(10)", async () => {
+  const expired = new Date(Date.now() - DAY_MS).toISOString();
+  const earlier = new Date(Date.now() - DAY_MS).toISOString();
+  const tables = {
+    promo_codes: [{ id: "re", code: "re_earlybird", credits: PROMO_CREDITS, validity_days: 7, is_active: false }],
+    profiles: [
+      {
+        id: "old",
+        email: "old@example.com",
+        credits: 15,
+        expires_at: new Date(Date.now() + 5 * DAY_MS).toISOString(),
+        marketing_opt_in: true,
+        regrant_mail_due: { lost: 20, lost_at: earlier, new_expires: new Date(Date.now() + 5 * DAY_MS).toISOString(), queued_at: earlier },
+      },
+      { id: "new", email: "new@example.com", credits: 8, expires_at: expired, marketing_opt_in: true, regrant_mail_due: null },
+    ],
+    promo_redemptions: [
+      { promo_code_id: "re", user_id: "old", normalized_email: "old@example.com", created_at: earlier, credits_granted: 15 },
+    ],
+    payments: [],
+  };
+  const rpcCalls = [];
+  const db = makeFakeDb(tables, {
+    confirmed: new Set(["new", "old"]),
+    rpc: async (name, args) => {
+      rpcCalls.push([name, args.p_user_id]);
+      return { data: { success: true, credits_granted: PROMO_CREDITS, expires_at: new Date(Date.now() + 7 * DAY_MS).toISOString() }, error: null };
+    },
+  });
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => (sent.push(JSON.parse(init.body)), { ok: true });
+  process.env.CRON_SECRET = "test-secret";
+  process.env.RESEND_API_KEY = "test-key";
+  globalThis.__fakeSupabase = db;
+  try {
+    const res = await R.GET({
+      headers: { get: (k) => (k.toLowerCase() === "authorization" ? "Bearer test-secret" : null) },
+      nextUrl: { searchParams: new URLSearchParams() },
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual([res.body.mailRetried, res.body.granted, res.body.mailed, res.body.mailDeferred], [1, 1, 1, []]);
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.__fakeSupabase = null;
+    delete process.env.RESEND_API_KEY;
+  }
+  assert.deepEqual(rpcCalls, [["redeem_promo_code", "new"]]);
+  assert.deepEqual(
+    sent.map((m) => [m.to, m.subject, bodyCount(m.html)]),
+    [["old@example.com", SUBJECT(15), "15"], ["new@example.com", SUBJECT(10), "10"]]
+  );
+  assert.deepEqual(tables.profiles.map((p) => p.regrant_mail_due), [null, null]);
 });
 
 test("결제 이력 조회가 실패하면 아무에게도 지급하지 않는다 (fail-closed)", async () => {

@@ -7,10 +7,12 @@ import {
   FILE_BOX_BUCKET,
   MAX_FILE_BYTES,
   computeExpiresAt,
+  decideConversionLink,
   filePath,
   isExpired,
   sanitizeFileName,
   toCount,
+  wellFormedConversionId,
 } from "@/lib/file-box";
 
 // 내 파일함(D-054)
@@ -114,17 +116,42 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 변환 이력과 잇기 — 내 변환일 때만(남의 ID를 붙이지 못하게)
-  let conversionId: string | null = null;
-  if (typeof body.conversion_id === "string" && /^[0-9a-f-]{36}$/i.test(body.conversion_id)) {
-    const { data: conv } = await admin
+  // 변환 이력과 잇기 — 내 변환일 때만(남의 ID를 붙이지 못하게).
+  // 웹(app_version "web")은 늘 자기 변환 번호를 보내므로, 그 번호가 내 변환이 아니면 조용히 넘기지 않고 거절한다(앱은 예전 그대로)
+  const wantedConversion = wellFormedConversionId(body.conversion_id);
+  let ownedConversionId: string | null = null;
+  let conversionLookupFailed = false;
+  if (wantedConversion) {
+    const { data: conv, error: convError } = await admin
       .from("conversions")
       .select("id")
-      .eq("id", body.conversion_id)
+      .eq("id", wantedConversion)
       .eq("user_id", user.id)
       .maybeSingle();
-    conversionId = conv?.id ?? null;
+    if (convError) {
+      console.error("[files:POST] conversion lookup failed", { user_id: user.id, error: convError.message });
+      conversionLookupFailed = true;
+    } else {
+      ownedConversionId = conv?.id ?? null;
+    }
   }
+  const link = decideConversionLink({
+    appVersion: body.app_version,
+    conversionId: wantedConversion,
+    ownedId: ownedConversionId,
+    lookupFailed: conversionLookupFailed,
+  });
+  if (link.action === "reject") {
+    console.warn("[files:POST] web conversion not owned", { user_id: user.id });
+    return NextResponse.json(
+      { error: "이 변환 결과는 이 계정의 것이 아니라서 파일함에 보관할 수 없습니다.", code: "conversion_not_owned" },
+      { status: 403 }
+    );
+  }
+  if (link.action === "retry") {
+    return NextResponse.json({ error: "변환 기록을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요." }, { status: 503 });
+  }
+  const conversionId = link.conversionId;
 
   const id = randomUUID();
   const created = new Date();

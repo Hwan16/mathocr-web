@@ -1,4 +1,4 @@
-import { getAuthUser } from "@/lib/supabase/auth-helper";
+import { getBearerAuthUser } from "@/lib/supabase/auth-helper";
 import { ensureUsableCredits } from "@/lib/supabase/credit-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -9,21 +9,23 @@ import {
   logOcrUsage,
 } from "@/lib/ocr-guard";
 import {
-  ALLOWED_MODELS,
-  DEFAULT_MODEL,
-  type ClaudeAttempt,
-  type ClaudeCallPlan,
   type ClaudeModel,
   estimateClaudeCostUsd,
   parseAppVersion,
   responsePayload,
-  runClaudeCall,
 } from "@/lib/ocr-claude";
+import {
+  APP_PROXY_CLAUDE_TIMEOUTS,
+  failedAttemptCostUsd,
+  providerOutageDetail,
+  resolveClaudeModel,
+  runClaudeWithFallback,
+  usageOf,
+} from "@/lib/ocr/claude-call";
 import { isProviderOutageAttempt } from "@/lib/provider-outage";
 import { markProviderOutage } from "@/lib/provider-outage-store";
 import { NextRequest, NextResponse } from "next/server";
 
-const CLAUDE_API_URL = "https://api.anthropic.com/v1/messages";
 const RATE_LIMIT = 60;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 // 데스크톱의 해설 분석 단계(structure_analyzer.analyze_solution)가 8192를 요청한다.
@@ -44,86 +46,9 @@ const ALLOWED_IMAGE_MEDIA_TYPES = new Set([
 ]);
 const ALLOWED_BODY_KEYS = new Set(["system", "messages", "max_tokens", "model"]);
 
-// 모델은 서버가 고른다(기본값은 ocr-claude.ts). CLAUDE_MODEL env 로 되돌릴 수 있다 —
-// claude-sonnet-4-6 으로 두면 전환 전 동작(앱 프롬프트 그대로 4.6 호출)으로 돌아간다.
-function resolveClaudeModel(): ClaudeModel {
-  const configuredModel = process.env.CLAUDE_MODEL?.trim() || DEFAULT_MODEL;
-  if (!(ALLOWED_MODELS as readonly string[]).includes(configuredModel)) {
-    throw new Error(`Invalid CLAUDE_MODEL: ${configuredModel}`);
-  }
-  return configuredModel as ClaudeModel;
-}
-
-// 데스크톱 앱은 60초를 기다린다(api_client._ocr_timeout). 5.5 시도가 그 시간을 다 쓰면
-// 4.6 폴백이 앱에 도달하지 못하므로 5.5 시도에만 상한을 둔다(실측 최장 약 17초).
-const SERVER_PROMPT_TIMEOUT_MS = 40_000;
-// 5.5 실패 뒤의 4.6 폴백은 앱이 기다리는 60초 안에 끝나게 남은 시간만 준다(D-059) —
-// 넘기면 앱은 원인 없는 '시간 초과'만 받아 제공사 장애 안내·복구 감시가 빠진다.
-// 요청 시작부터 57초(네트워크 여유 3초). 구세대 앱의 4.6 단독 호출은 전환 전처럼 상한 없음.
-const FALLBACK_DEADLINE_MS = 57_000;
-const FALLBACK_MIN_TIMEOUT_MS = 5_000;
-
-async function callAnthropic(
-  apiKey: string,
-  plan: ClaudeCallPlan,
-  timeoutMs?: number
-): Promise<ClaudeAttempt> {
-  const startedAt = Date.now();
-  let response: Response;
-  try {
-    response = await fetch(CLAUDE_API_URL, {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(plan.body),
-      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
-    });
-  } catch (error) {
-    // 연결 실패·시간 초과 — 전환 전과 같은 500 "프록시 오류" 로 나가되, "실패한 시도"로
-    // 돌려줘 5.5 → 4.6 폴백 판단을 한곳(runClaudeCall)에서 하게 한다.
-    const message = error instanceof Error ? error.message : "알 수 없는 오류";
-    const timedOut =
-      error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    return {
-      ok: false,
-      status: 500,
-      data: { error: { type: "proxy_error", message: `프록시 오류: ${message}` } },
-      durationMs: Date.now() - startedAt,
-      transport: timedOut ? "timeout" : "network",
-    };
-  }
-  try {
-    const data = (await response.json()) as Record<string, unknown>;
-    return {
-      ok: response.ok,
-      status: response.status,
-      data,
-      durationMs: Date.now() - startedAt,
-      upstreamStatus: response.status,
-    };
-  } catch (error) {
-    // JSON 이 아닌 본문(앞단 오류 페이지 등) — 앱에는 전처럼 500 "프록시 오류"로 보내되,
-    // 제공사가 실제로 돌려준 상태를 남겨 장애 판정이 401 같은 우리 쪽 오류를 장애로 오인하지
-    // 않게 한다(Codex 검토 반영).
-    const message = error instanceof Error ? error.message : "알 수 없는 오류";
-    return {
-      ok: false,
-      status: 500,
-      data: { error: { type: "proxy_error", message: `프록시 오류: ${message}` } },
-      durationMs: Date.now() - startedAt,
-      upstreamStatus: response.status,
-    };
-  }
-}
-
-type ClaudeUsage = Parameters<typeof estimateClaudeCostUsd>[0];
-
-function usageOf(data: Record<string, unknown>): ClaudeUsage {
-  return (typeof data.usage === "object" && data.usage !== null ? data.usage : {}) as ClaudeUsage;
-}
+// 모델 선택(resolveClaudeModel)·HTTP 호출·시간 상한(APP_PROXY_CLAUDE_TIMEOUTS: 5.5 40초,
+// 4.6 폴백은 요청 시작부터 57초까지 남은 시간, 구세대 단독 호출은 상한 없음)은
+// 공용 함수(claude-call.ts — 웹 변환과 함께 쓴다).
 
 function errorResponse(message: string, status: number, headers?: HeadersInit) {
   return NextResponse.json({ error: message }, { status, headers });
@@ -241,10 +166,10 @@ function validateClaudeBody(body: unknown):
 }
 
 // Claude Vision 프록시
-// 데스크톱 앱 → 우리 서버 → Claude API (API 키는 서버에만)
+// 데스크톱 앱 → 우리 서버 → Claude API (API 키는 서버에만). 앱 토큰(Bearer)만 받는다.
 export async function POST(request: NextRequest) {
   const requestStartedAt = Date.now();
-  const user = await getAuthUser();
+  const user = await getBearerAuthUser();
   if (!user) {
     return errorResponse("인증되지 않았습니다.", 401);
   }
@@ -330,8 +255,8 @@ export async function POST(request: NextRequest) {
     // 5.5가 실패(과부하·오류·시간 초과)하거나 쓸 수 있는 답을 못 주면(거절·빈 응답·잘림)
     // 앱 프롬프트 + 4.6으로 한 번 더 — 사용자는 전환 전과 같은 결과를 받는다.
     const appVersion = parseAppVersion(request.headers.get("x-app-version"));
-    let callCount = 0;
-    const run = await runClaudeCall(
+    const run = await runClaudeWithFallback(
+      apiKey,
       {
         configuredModel: model,
         prompt: promptInfo,
@@ -339,24 +264,14 @@ export async function POST(request: NextRequest) {
         messages: validated.value.messages,
         maxTokens: validated.value.max_tokens,
       },
-      (plan) => {
-        const isFallback = callCount++ > 0;
-        const timeoutMs = plan.serverPrompt
-          ? SERVER_PROMPT_TIMEOUT_MS
-          : isFallback
-            ? Math.max(FALLBACK_MIN_TIMEOUT_MS, FALLBACK_DEADLINE_MS - (Date.now() - requestStartedAt))
-            : undefined;
-        return callAnthropic(apiKey, plan, timeoutMs);
-      }
+      { startedAt: requestStartedAt, timeouts: APP_PROXY_CLAUDE_TIMEOUTS }
     );
     const { plan, attempt } = run;
 
     if (run.failed) {
       // 실패한 5.5 시도도 응답을 받았으면(거절·잘림) 과금되므로 그 모델 단가로 적립한다.
       // 원인(상태·오류 종류)을 로그에 남겨 "조용히 4.6으로만 처리되는" 상태를 알아챌 수 있게 한다.
-      const failedCostUsd = run.failed.attempt.ok
-        ? estimateClaudeCostUsd(usageOf(run.failed.attempt.data), run.failed.plan.model)
-        : 0;
+      const failedCostUsd = failedAttemptCostUsd(run.failed);
       if (failedCostUsd > 0) await recordCost("claude", failedCostUsd);
       logOcrUsage({
         provider: "claude", user_id: user.id, ok: false, status: run.failed.attempt.status,
@@ -382,15 +297,7 @@ export async function POST(request: NextRequest) {
       // 시작을 남겨 cron 이 복구를 확인하게 한다 (D-059, provider-outage.ts).
       const providerOutage = isProviderOutageAttempt(attempt);
       if (providerOutage) {
-        const last = attempt.transport ?? `http_${attempt.upstreamStatus ?? attempt.status}`;
-        await markProviderOutage(
-          [
-            run.failed ? `5.5 ${run.failed.reason}` : null,
-            `${plan.model} ${last}${upstreamError?.type ? `:${upstreamError.type}` : ""}`,
-          ]
-            .filter(Boolean)
-            .join(" → ")
-        );
+        await markProviderOutage(providerOutageDetail(run));
       }
       return NextResponse.json(
         {

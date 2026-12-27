@@ -1,4 +1,4 @@
-import { getAuthUser } from "@/lib/supabase/auth-helper";
+import { getBearerAuthUser } from "@/lib/supabase/auth-helper";
 import { ensureUsableCredits } from "@/lib/supabase/credit-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -193,8 +193,9 @@ export function interpretAttempt(
   return { result };
 }
 
+// 앱 토큰(Bearer)만 받는다
 export async function POST(request: NextRequest) {
-  const user = await getAuthUser();
+  const user = await getBearerAuthUser();
   if (!user) return errorResponse("인증되지 않았습니다.", 401);
 
   const rateLimit = await checkRateLimit(`ocr:explain:${user.id}`, RATE_LIMIT, RATE_LIMIT_WINDOW_MS);

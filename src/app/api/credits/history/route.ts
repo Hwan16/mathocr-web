@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/supabase/auth-helper";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PLANS, signupFreeCreditsAt } from "@/lib/plans";
+import {
+  planByPaidAmount,
+  SIGNUP_FREE_CREDITS_EFFECTIVE_AT,
+  signupFreeCreditsAt,
+  signupGrantCreditsAt,
+} from "@/lib/plans";
 
 // 크레딧 지급 내역 — 기존 기록들을 하나의 타임라인으로 조립한다(별도 원장 테이블 없음).
 //
@@ -47,9 +52,11 @@ export async function GET(request: NextRequest) {
   }
 
   const [profileRes, paymentsRes, redemptionsRes] = await Promise.all([
+    // "*": 가입 지급 칼럼(0027·0032)이 아직 없는 배포 창에서도 조회가 실패하지 않게 한다.
+    // 응답에는 아래에서 만든 events 만 담긴다.
     admin
       .from("profiles")
-      .select("credits, expires_at, created_at, signup_credits_granted_at")
+      .select("*")
       .eq("id", targetId)
       .single(),
     admin
@@ -65,32 +72,22 @@ export async function GET(request: NextRequest) {
       .eq("user_id", targetId),
   ]);
 
-  // 0027 미적용 배포 창 대비 — signup_credits_granted_at 컬럼이 아직 없으면
-  // 위 조회가 통째로 실패한다(내역 화면이 404). 컬럼 없이 다시 조회하고,
-  // 그 경우는 "가입 시점에 지급"이던 종전 규칙으로 표시한다.
-  let profile = profileRes.data as
+  const profile = profileRes.data as
     | {
         credits: number;
         expires_at: string | null;
         created_at: string;
         signup_credits_granted_at?: string | null;
+        signup_credits_denied_at?: string | null;
       }
     | null;
-  let hasGrantColumn = true;
-
-  if (!profile) {
-    hasGrantColumn = false;
-    const legacyRes = await admin
-      .from("profiles")
-      .select("credits, expires_at, created_at")
-      .eq("id", targetId)
-      .single();
-    profile = legacyRes.data;
-  }
 
   if (!profile) {
     return NextResponse.json({ error: "사용자를 찾을 수 없습니다." }, { status: 404 });
   }
+
+  // 0027 미적용 배포 창 대비 — 칼럼 자체가 없으면 "가입 시점에 지급"이던 종전 규칙으로 표시한다.
+  const hasGrantColumn = "signup_credits_granted_at" in profile;
 
   // promo_code_id → 코드명 (payments의 promo_ 거래를 코드명으로 표시하기 위함)
   const codeById = new Map<string, string>();
@@ -127,9 +124,8 @@ export async function GET(request: NextRequest) {
         at: p.created_at,
       });
     } else if (p.amount > 0) {
-      const plan = PLANS.find(
-        (pl) => pl.price === p.amount && pl.credits === p.credits_added
-      );
+      // 원래 가격·기념가 어느 쪽으로 샀든 같은 플랜. 크레딧 수도 맞아야 플랜 이름을 붙인다.
+      const plan = planByPaidAmount(p.amount, p.credits_added);
       events.push({
         type: "purchase",
         label: plan ? `${plan.name} 플랜 구매` : "크레딧 구매",
@@ -152,20 +148,27 @@ export async function GET(request: NextRequest) {
 
   // 가입 무료 크레딧 — 실제 지급된 계정만, 지급 시각 기준으로 표시한다 (0027).
   // 지급이 가입 시점에서 "이메일 인증 후 첫 로그인"으로 옮겨졌으므로,
-  // created_at 만 보고 합성하면 아직 못 받은 계정에도 +15가 찍힌다.
+  // created_at 만 보고 합성하면 아직 못 받은 계정에도 가입 크레딧이 찍힌다.
   // (0027 백필로 기존 사용자는 granted_at = created_at 이라 표시가 종전과 동일)
   // hasGrantColumn=false(0027 미적용)면 전원 가입 시점에 지급받았으므로
   // 종전대로 created_at 기준으로 표시한다.
-  const signupGrantedAt = hasGrantColumn
-    ? profile.signup_credits_granted_at ?? null
-    : profile.created_at;
+  // denied_at(0032): 이미 받은 적 있는 이메일이라 "지급 완료"로만 표시된 계정 — 받은 크레딧이 없다.
+  const signupGrantedAt = !hasGrantColumn
+    ? profile.created_at
+    : profile.signup_credits_denied_at
+      ? null
+      : profile.signup_credits_granted_at ?? null;
   if (signupGrantedAt && profile.created_at) {
+    // 지급액 = 실제로 준 수(5 → 15 → 10 전환 이력 보존). 2026-08-14 이후에 지급한 것은 지급 함수와 같은 판정을 쓴다 —
+    // 그 전에 가입하고 뒤늦게 인증한 계정도 15 를 받았다. 그 전 지급(0027 백필 계정은 지급 시각 = 가입 시각)만 당시 정책(5).
+    const grantedAfterLegacy = Date.parse(signupGrantedAt) >= Date.parse(SIGNUP_FREE_CREDITS_EFFECTIVE_AT);
     events.push({
       type: "signup",
       label: "가입 무료 크레딧",
       detail: null,
-      // 지급액은 가입 시점 정책을 따른다 (5 → 15 전환 이력 보존)
-      delta: signupFreeCreditsAt(profile.created_at),
+      delta: grantedAfterLegacy
+        ? signupGrantCreditsAt(profile.created_at)
+        : signupFreeCreditsAt(profile.created_at),
       refunded: false,
       at: signupGrantedAt,
     });

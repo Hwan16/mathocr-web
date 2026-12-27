@@ -31,6 +31,8 @@ interface AdminUser {
   created_at: string;
   // 가입 무료 크레딧 지급 시각 (0027). null = 아직 미지급(인증 후 첫 로그인 전).
   signup_credits_granted_at?: string | null;
+  // 지급 거절 시각 (0032) — 이미 받은 적 있는 이메일. granted_at 도 함께 찍히지만 받은 크레딧은 없다.
+  signup_credits_denied_at?: string | null;
   // 가입 출처 (0012_signup_attribution, first-touch). null = 직접 유입.
   utm_source?: string | null;
   utm_medium?: string | null;
@@ -1217,6 +1219,7 @@ interface UserConversion {
   credits_used: number;
   refunded_credits: number;
   status: string;
+  source?: "app" | "web" | null; // 'web' = 홈페이지 변환(0031~). 옛 응답엔 없을 수 있다
   created_at: string;
 }
 
@@ -1230,6 +1233,8 @@ const CONV_STATUS_LABELS: Record<string, string> = {
   completed: "완료",
   failed: "실패",
   pending: "진행 중",
+  started: "진행 중", // 실제 DB 값(위 pending 은 옛 표기 — 남겨 둠)
+  cancelling: "정산 중", // 웹 변환: 그만두는 중이라 진행 중인 칸이 끝나길 기다림(0031)
 };
 
 // 자동 인식 사용 행 (0023_auto_detect_usage) — 행 1건 = 페이지 1장 분석
@@ -1443,9 +1448,11 @@ function UserDetailModal({
                   보여 주면 CS 때 '지급 대기'와 '지급 실패'를 구분할 수 없다. */}
               {user.expires_at
                 ? new Date(user.expires_at).toLocaleDateString("ko-KR")
-                : user.signup_credits_granted_at
-                  ? "무제한"
-                  : "지급 대기(첫 로그인 전)"}
+                : user.signup_credits_denied_at
+                  ? "지급 안 함(이미 받은 이메일)"
+                  : user.signup_credits_granted_at
+                    ? "무제한"
+                    : "지급 대기(첫 로그인 전)"}
               {isExpired && (
                 <span className="ml-1.5 inline-block align-middle rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
                   만료됨
@@ -1606,6 +1613,14 @@ function UserDetailModal({
                         {new Date(c.created_at).toLocaleDateString("ko-KR")}
                       </td>
                       <td className="py-2 pr-3 text-zinc-800 max-w-[180px] truncate">
+                        {c.source === "web" && (
+                          <span
+                            title="홈페이지에서 변환(웹 체험판)"
+                            className="mr-1.5 px-1 py-0.5 rounded bg-zinc-100 text-zinc-600 text-[10px] font-medium"
+                          >
+                            웹
+                          </span>
+                        )}
                         {c.pdf_name || "—"}
                       </td>
                       <td className="py-2 pr-3 text-center text-zinc-700">

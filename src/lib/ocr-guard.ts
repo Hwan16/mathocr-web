@@ -138,7 +138,7 @@ export function estimateGeminiCostUsd(usage: {
 // ── Redis 헬퍼 (rate-limit.ts와 같은 Upstash REST, 실패 시 null) ──
 const REDIS_TIMEOUT_MS = 2000;
 
-async function redisPipeline(
+export async function redisPipeline(
   commands: (string | number)[][]
 ): Promise<unknown[] | null> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -194,7 +194,7 @@ function memIncr(key: string, delta: number): number {
 }
 
 // KST 기준 일자 키 — 운영자(한국)의 하루와 일치시킨다
-function kstDayKey(): string {
+export function kstDayKey(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Seoul",
     year: "numeric",
@@ -203,7 +203,7 @@ function kstDayKey(): string {
   }).format(new Date()); // YYYY-MM-DD
 }
 
-const TWO_DAYS_S = 2 * 24 * 60 * 60;
+export const TWO_DAYS_S = 2 * 24 * 60 * 60;
 
 // ── 2. 사용자별 일일 호출 상한 ──────────────────────────────
 export async function checkAndCountUserCall(
@@ -246,13 +246,34 @@ const ALERT_THRESHOLD_PCTS = [50, 80, 100];
 const ADMIN_ALERT_EMAIL = "aimathocr.official@gmail.com";
 const ALERT_FROM = "AI MathOCR <noreply@mathocr.ai.kr>";
 
+// 경보 대상 — 공급자 상한 3개와 웹 무료 하위 상한(web_free)
+type CostScope = OcrProvider | "web_free";
+type AlertText = { who: string; blocked: string; envName: string };
+
+function providerAlertText(provider: OcrProvider): AlertText {
+  return {
+    who: `<strong>${provider}</strong> OCR 프록시`,
+    blocked: "이후 호출은 자정(KST)까지 차단됩니다.",
+    envName: `OCR_DAILY_COST_LIMIT_${provider.toUpperCase()}_USD`,
+  };
+}
+
 /** 호출 비용을 적립하고, 50/80/100% 문턱을 처음 넘는 순간 경보를 보낸다. */
 export async function recordCost(
   provider: OcrProvider,
   usd: number
 ): Promise<void> {
+  await addDailyCost(costKey(provider), usd, dailyCostLimitUsd(provider), provider, providerAlertText(provider));
+}
+
+async function addDailyCost(
+  key: string,
+  usd: number,
+  limitUsd: number,
+  scope: CostScope,
+  alertText: AlertText
+): Promise<void> {
   if (!(usd > 0)) return;
-  const key = costKey(provider);
   const deltaMicro = Math.max(1, Math.round(usd * 1e6));
 
   const results = await redisPipeline([
@@ -265,17 +286,50 @@ export async function recordCost(
     : memIncr(key, deltaMicro);
   const oldMicro = newMicro - deltaMicro;
 
-  const limitMicro = dailyCostLimitUsd(provider) * 1e6;
+  const limitMicro = limitUsd * 1e6;
   for (const pct of ALERT_THRESHOLD_PCTS) {
     const threshold = (limitMicro * pct) / 100;
     if (oldMicro < threshold && newMicro >= threshold) {
-      await sendCostAlert(provider, pct, newMicro / 1e6, limitMicro / 1e6);
+      await sendCostAlert(scope, alertText, pct, newMicro / 1e6, limitMicro / 1e6);
     }
   }
 }
 
+// ── 3-1. 웹 무료 하루 비용 하위 상한 (설계서 §3-4) ─────────────
+// 결제 이력 없는 계정의 웹 변환·문제 찾기 AI 비용만 따로 센다. 공급자 상한(앱·웹 공유)을 무료 웹이 다 써
+// 전 회원이 막히는 것을 막는 장치라, 넘으면 비결제 계정의 새 웹 변환 시작·문제 찾기만 막는다.
+// 기본 $10 — 2026-12-12 웹 무료 15문제·한 번 30문제로 늘린 데 맞춘 값(5 → 10). 2026-12-27(D-071) 웹 무료가 10문제로 줄었어도
+// 이 값은 그대로 둔다(결정). env WEB_FREE_DAILY_COST_LIMIT_USD 로 덮어쓴다.
+const DEFAULT_WEB_FREE_DAILY_COST_LIMIT_USD = 10;
+
+export function webFreeDailyCostLimitUsd(): number {
+  const parsed = Number(process.env.WEB_FREE_DAILY_COST_LIMIT_USD);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_WEB_FREE_DAILY_COST_LIMIT_USD;
+}
+
+function webFreeCostKey(): string {
+  return `ocrcost:web_free:${kstDayKey()}`;
+}
+
+export async function isWebFreeCostBlocked(): Promise<boolean> {
+  const key = webFreeCostKey();
+  const results = await redisPipeline([["GET", key]]);
+  const raw = results ? Number(results[0]) : NaN;
+  const spentMicro = Number.isFinite(raw) ? raw : (memCounters.get(key) ?? 0);
+  return spentMicro / 1e6 >= webFreeDailyCostLimitUsd();
+}
+
+export async function recordWebFreeCost(usd: number): Promise<void> {
+  await addDailyCost(webFreeCostKey(), usd, webFreeDailyCostLimitUsd(), "web_free", {
+    who: "<strong>웹 무료 체험</strong>(결제 이력 없는 계정)",
+    blocked: "이후 비결제 계정의 웹 변환(문제 찾기·새 시작·남은 문제 인식)이 자정(KST)까지 차단됩니다.",
+    envName: "WEB_FREE_DAILY_COST_LIMIT_USD",
+  });
+}
+
 async function sendCostAlert(
-  provider: OcrProvider,
+  scope: CostScope,
+  text: AlertText,
   pct: number,
   spentUsd: number,
   limitUsd: number
@@ -284,13 +338,13 @@ async function sendCostAlert(
   // Redis 불능이면 그냥 보낸다 (경보 누락보다 중복이 낫다).
   // 발송이 실패하면 키를 지워 다음 문턱 통과 호출이 재시도하게 한다 —
   // SETNX 선점 후 발송 실패 시 경보가 영영 유실되던 문제 수정 (코덱스 2차).
-  const dedupeKey = `ocrcost:alerted:${provider}:${kstDayKey()}:${pct}`;
+  const dedupeKey = `ocrcost:alerted:${scope}:${kstDayKey()}:${pct}`;
   const results = await redisPipeline([
     ["SET", dedupeKey, "1", "NX", "EX", TWO_DAYS_S],
   ]);
   if (results && results[0] === null) return; // 이미 다른 요청이 발송
 
-  const summary = `[MathOCR 비용 경보] ${provider} 일일 비용 ${pct}% 도달 — $${spentUsd.toFixed(2)} / $${limitUsd.toFixed(2)}`;
+  const summary = `[MathOCR 비용 경보] ${scope} 일일 비용 ${pct}% 도달 — $${spentUsd.toFixed(2)} / $${limitUsd.toFixed(2)}`;
   console.error(`[ocr-guard] ${summary}`);
 
   const apiKey = process.env.RESEND_API_KEY;
@@ -308,10 +362,10 @@ async function sendCostAlert(
         to: ADMIN_ALERT_EMAIL,
         subject: summary,
         html: `<div style="font-family:'Malgun Gothic',sans-serif;line-height:1.7;">
-  <p><strong>${provider}</strong> OCR 프록시의 오늘(KST) 추정 비용이 일일 상한의 <strong>${pct}%</strong>에 도달했습니다.</p>
-  <p>현재 $${spentUsd.toFixed(2)} / 상한 $${limitUsd.toFixed(2)}${pct >= 100 ? " — <strong>이후 호출은 자정(KST)까지 차단됩니다.</strong>" : ""}</p>
+  <p>${text.who}의 오늘(KST) 추정 비용이 일일 상한의 <strong>${pct}%</strong>에 도달했습니다.</p>
+  <p>현재 $${spentUsd.toFixed(2)} / 상한 $${limitUsd.toFixed(2)}${pct >= 100 ? ` — <strong>${text.blocked}</strong>` : ""}</p>
   <p style="font-size:12px;color:#888;">비정상 사용이 의심되면 Vercel 함수 로그에서 tag=ocr_usage 로그를 확인하세요.
-  상한 조정: Vercel env OCR_DAILY_COST_LIMIT_${provider.toUpperCase()}_USD</p>
+  상한 조정: Vercel env ${text.envName}</p>
 </div>`,
       }),
     });
@@ -349,6 +403,9 @@ export function logOcrUsage(entry: {
   fallback_from?: string;
   // 앱이 X-App-Version 헤더로 보낸 버전(보내지 않는 구버전은 없음)
   app_version?: string;
+  // 웹 변환 통로만 싣는다 — Vercel 로그에서 웹 사용을 따로 본다(설계서 §2-3)
+  source?: "web";
+  conversion_id?: string;
 }): void {
   console.log(
     JSON.stringify({ tag: "ocr_usage", at: new Date().toISOString(), ...entry })

@@ -1,4 +1,4 @@
-import { getAuthUser } from "@/lib/supabase/auth-helper";
+import { getBearerAuthUser } from "@/lib/supabase/auth-helper";
 import { ensureUsableCredits } from "@/lib/supabase/credit-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -8,9 +8,9 @@ import {
   mathpixCostPerCallUsd,
   logOcrUsage,
 } from "@/lib/ocr-guard";
+import { callMathpix, mathpixCredentialsFromEnv } from "@/lib/ocr/mathpix-call";
 import { NextRequest, NextResponse } from "next/server";
 
-const MATHPIX_API_URL = "https://api.mathpix.com/v3/text";
 const RATE_LIMIT = 60;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const MAX_IMAGE_BASE64_LENGTH = 2_800_000;
@@ -85,9 +85,9 @@ function validateMathpixBody(body: unknown):
 }
 
 // Mathpix OCR 프록시
-// 데스크톱 앱 → 우리 서버 → Mathpix API (API 키는 서버에만)
+// 데스크톱 앱 → 우리 서버 → Mathpix API (API 키는 서버에만). 앱 토큰(Bearer)만 받는다.
 export async function POST(request: NextRequest) {
-  const user = await getAuthUser();
+  const user = await getBearerAuthUser();
   if (!user) {
     return errorResponse("인증되지 않았습니다.", 401);
   }
@@ -108,9 +108,8 @@ export async function POST(request: NextRequest) {
     return errorResponse(creditCheck.message, creditCheck.status);
   }
 
-  const appId = process.env.MATHPIX_APP_ID;
-  const appKey = process.env.MATHPIX_APP_KEY;
-  if (!appId || !appKey) {
+  const credentials = mathpixCredentialsFromEnv();
+  if (!credentials) {
     return errorResponse("Mathpix API 키가 설정되지 않았습니다.", 500);
   }
 
@@ -149,38 +148,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const mathpixBody = {
-      ...validated.value,
-      math_inline_delimiters: ["$", "$"],
-      math_display_delimiters: ["$$", "$$"],
-      rm_spaces: true,
-      // Mathpix 기본값은 입력 이미지를 최대 90일 보존(품질 개선 활용) —
-      // 개인정보처리방침(목적 달성 시 삭제)과 맞추기 위해 서버에서 opt-out 고정.
-      metadata: { improve_mathpix: false },
-    };
+    // 고정 옵션(구분자·rm_spaces·데이터 보존 거부)과 호출은 공용 함수(mathpix-call.ts).
+    // 앱 통로는 전처럼 시간 상한 없이 부른다.
+    const attempt = await callMathpix(credentials, validated.value);
+    // 연결 실패·본문 해석 실패는 전처럼 바깥 catch 의 500 "프록시 오류"로 답한다(로그·적립 없음)
+    if (attempt.kind !== "response") {
+      throw attempt.error;
+    }
+    const { data, durationMs } = attempt;
 
-    const startedAt = Date.now();
-    const response = await fetch(MATHPIX_API_URL, {
-      method: "POST",
-      headers: {
-        "app_id": appId,
-        "app_key": appKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(mathpixBody),
-    });
-
-    const data = await response.json();
-    const durationMs = Date.now() - startedAt;
-
-    if (!response.ok) {
+    if (!attempt.ok) {
       logOcrUsage({
         provider: "mathpix", user_id: user.id, ok: false,
-        status: response.status, duration_ms: durationMs,
+        status: attempt.status, duration_ms: durationMs,
       });
       return NextResponse.json(
-        { error: data.error ?? `Mathpix API 오류 (HTTP ${response.status})` },
-        { status: response.status }
+        { error: data.error ?? `Mathpix API 오류 (HTTP ${attempt.status})` },
+        { status: attempt.status }
       );
     }
 

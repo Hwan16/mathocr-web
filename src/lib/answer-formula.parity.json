@@ -1,0 +1,2902 @@
+{
+ "generatedFrom": "부모 repo 5cf4f19 src/hwpx_writer.py · python tools/hwpx_web_parity.py",
+ "source": "입력은 모두 tools/hwpx_web_parity.py FORMULA_INPUTS에 직접 쓴 합성 표기(시험지 글 없음)",
+ "cases": [
+  {
+   "source": "()/()",
+   "ok": false,
+   "error": "괄호 안에 값을 입력해주세요."
+  },
+  {
+   "source": "(1)/(2)",
+   "ok": true,
+   "cleaned": "(1)/(2)",
+   "latex": "\\frac{1}{2}",
+   "hwp": "{1} over {2}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "atom",
+      "1",
+      []
+     ],
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "(a+b)/(c-d)",
+   "ok": true,
+   "cleaned": "(a+b)/(c-d)",
+   "latex": "\\frac{a + b}{c - d}",
+   "hwp": "{a + b} over {c - d}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "binary",
+      "+",
+      [
+       [
+        "atom",
+        "a",
+        []
+       ],
+       [
+        "atom",
+        "b",
+        []
+       ]
+      ]
+     ],
+     [
+      "binary",
+      "-",
+      [
+       [
+        "atom",
+        "c",
+        []
+       ],
+       [
+        "atom",
+        "d",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "sqrt()",
+   "ok": false,
+   "error": "괄호 안의 수식을 확인해주세요."
+  },
+  {
+   "source": "sqrt(2)",
+   "ok": true,
+   "cleaned": "sqrt(2)",
+   "latex": "\\sqrt{2}",
+   "hwp": "sqrt{2}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "sqrt(6)",
+   "ok": true,
+   "cleaned": "sqrt(6)",
+   "latex": "\\sqrt{6}",
+   "hwp": "sqrt{6}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "atom",
+      "6",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^()",
+   "ok": false,
+   "error": "괄호 안의 수식을 확인해주세요."
+  },
+  {
+   "source": "x^(2)",
+   "ok": true,
+   "cleaned": "x^(2)",
+   "latex": "x^{2}",
+   "hwp": "x^{2}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x_()",
+   "ok": false,
+   "error": "괄호 안의 수식을 확인해주세요."
+  },
+  {
+   "source": "x_(n)",
+   "ok": true,
+   "cleaned": "x_(n)",
+   "latex": "x_{n}",
+   "hwp": "x_{n}",
+   "tree": [
+    "sub",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "n",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a_(n+1)",
+   "ok": true,
+   "cleaned": "a_(n+1)",
+   "latex": "a_{n + 1}",
+   "hwp": "a_{n + 1}",
+   "tree": [
+    "sub",
+    "",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "binary",
+      "+",
+      [
+       [
+        "atom",
+        "n",
+        []
+       ],
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "()",
+   "ok": false,
+   "error": "괄호 안에 값을 입력해주세요."
+  },
+  {
+   "source": "(x+1)",
+   "ok": true,
+   "cleaned": "(x+1)",
+   "latex": "\\left(x + 1\\right)",
+   "hwp": "left(x + 1 right)",
+   "tree": [
+    "paren",
+    "",
+    [
+     [
+      "binary",
+      "+",
+      [
+       [
+        "atom",
+        "x",
+        []
+       ],
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "abs()",
+   "ok": false,
+   "error": "괄호 안의 수식을 확인해주세요."
+  },
+  {
+   "source": "abs(x-1)",
+   "ok": true,
+   "cleaned": "abs(x-1)",
+   "latex": "\\left|x - 1\\right|",
+   "hwp": "left|x - 1 right|",
+   "tree": [
+    "abs",
+    "",
+    [
+     [
+      "binary",
+      "-",
+      [
+       [
+        "atom",
+        "x",
+        []
+       ],
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "±",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "1±sqrt(2)",
+   "ok": true,
+   "cleaned": "1±sqrt(2)",
+   "latex": "1 \\pm \\sqrt{2}",
+   "hwp": "1 +- sqrt{2}",
+   "tree": [
+    "binary",
+    "±",
+    [
+     [
+      "atom",
+      "1",
+      []
+     ],
+     [
+      "root",
+      "",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "π",
+   "ok": true,
+   "cleaned": "π",
+   "latex": "\\pi",
+   "hwp": "pi",
+   "tree": [
+    "atom",
+    "π",
+    []
+   ]
+  },
+  {
+   "source": "2π",
+   "ok": true,
+   "cleaned": "2π",
+   "latex": "2 \\pi",
+   "hwp": "2 pi",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ],
+     [
+      "atom",
+      "π",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "∞",
+   "ok": true,
+   "cleaned": "∞",
+   "latex": "\\infty",
+   "hwp": "inf",
+   "tree": [
+    "atom",
+    "∞",
+    []
+   ]
+  },
+  {
+   "source": "-∞",
+   "ok": true,
+   "cleaned": "-∞",
+   "latex": "-\\infty",
+   "hwp": "-inf",
+   "tree": [
+    "unary",
+    "-",
+    [
+     [
+      "atom",
+      "∞",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "≤",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "x≤3",
+   "ok": true,
+   "cleaned": "x≤3",
+   "latex": "x \\leq 3",
+   "hwp": "x leq 3",
+   "tree": [
+    "binary",
+    "≤",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "3",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "≥",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "x≥-1",
+   "ok": true,
+   "cleaned": "x≥-1",
+   "latex": "x \\geq -1",
+   "hwp": "x geq -1",
+   "tree": [
+    "binary",
+    "≥",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "≠",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "a≠0",
+   "ok": true,
+   "cleaned": "a≠0",
+   "latex": "a \\neq 0",
+   "hwp": "a ≠ 0",
+   "tree": [
+    "binary",
+    "≠",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "0",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "(1+sqrt(2))/3",
+   "ok": true,
+   "cleaned": "(1+sqrt(2))/3",
+   "latex": "\\frac{1 + \\sqrt{2}}{3}",
+   "hwp": "{1 + sqrt{2}} over {3}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "binary",
+      "+",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ],
+       [
+        "root",
+        "",
+        [
+         [
+          "atom",
+          "2",
+          []
+         ]
+        ]
+       ]
+      ]
+     ],
+     [
+      "atom",
+      "3",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^2",
+   "ok": true,
+   "cleaned": "x^2",
+   "latex": "x^{2}",
+   "hwp": "x^{2}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "3/4",
+   "ok": true,
+   "cleaned": "3/4",
+   "latex": "\\frac{3}{4}",
+   "hwp": "{3} over {4}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "atom",
+      "3",
+      []
+     ],
+     [
+      "atom",
+      "4",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "-3/4",
+   "ok": true,
+   "cleaned": "-3/4",
+   "latex": "\\frac{-3}{4}",
+   "hwp": "{-3} over {4}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "3",
+        []
+       ]
+      ]
+     ],
+     [
+      "atom",
+      "4",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "1/2",
+   "ok": true,
+   "cleaned": "1/2",
+   "latex": "\\frac{1}{2}",
+   "hwp": "{1} over {2}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "atom",
+      "1",
+      []
+     ],
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "(분자)/(분모)",
+   "ok": false,
+   "error": "한글은 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "2x",
+   "ok": true,
+   "cleaned": "2x",
+   "latex": "2 x",
+   "hwp": "2 x",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ],
+     [
+      "atom",
+      "x",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "3sqrt(2)",
+   "ok": true,
+   "cleaned": "3sqrt(2)",
+   "latex": "3 \\sqrt{2}",
+   "hwp": "3 sqrt{2}",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "3",
+      []
+     ],
+     [
+      "root",
+      "",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "(a+b)(a-b)",
+   "ok": true,
+   "cleaned": "(a+b)(a-b)",
+   "latex": "\\left(a + b\\right) \\left(a - b\\right)",
+   "hwp": "left(a + b right) left(a - b right)",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "paren",
+      "",
+      [
+       [
+        "binary",
+        "+",
+        [
+         [
+          "atom",
+          "a",
+          []
+         ],
+         [
+          "atom",
+          "b",
+          []
+         ]
+        ]
+       ]
+      ]
+     ],
+     [
+      "paren",
+      "",
+      [
+       [
+        "binary",
+        "-",
+        [
+         [
+          "atom",
+          "a",
+          []
+         ],
+         [
+          "atom",
+          "b",
+          []
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "2sqrt(3)/3",
+   "ok": true,
+   "cleaned": "2sqrt(3)/3",
+   "latex": "\\frac{2 \\sqrt{3}}{3}",
+   "hwp": "{2 sqrt{3}} over {3}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "binary",
+      "implicit",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ],
+       [
+        "root",
+        "",
+        [
+         [
+          "atom",
+          "3",
+          []
+         ]
+        ]
+       ]
+      ]
+     ],
+     [
+      "atom",
+      "3",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^2+2x+1",
+   "ok": true,
+   "cleaned": "x^2+2x+1",
+   "latex": "x^{2} + 2 x + 1",
+   "hwp": "x^{2} + 2 x + 1",
+   "tree": [
+    "binary",
+    "+",
+    [
+     [
+      "binary",
+      "+",
+      [
+       [
+        "sup",
+        "",
+        [
+         [
+          "atom",
+          "x",
+          []
+         ],
+         [
+          "atom",
+          "2",
+          []
+         ]
+        ]
+       ],
+       [
+        "binary",
+        "implicit",
+        [
+         [
+          "atom",
+          "2",
+          []
+         ],
+         [
+          "atom",
+          "x",
+          []
+         ]
+        ]
+       ]
+      ]
+     ],
+     [
+      "atom",
+      "1",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^-1",
+   "ok": true,
+   "cleaned": "x^-1",
+   "latex": "x^{-1}",
+   "hwp": "x^{-1}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^(-1)",
+   "ok": true,
+   "cleaned": "x^(-1)",
+   "latex": "x^{-1}",
+   "hwp": "x^{-1}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "2^10",
+   "ok": true,
+   "cleaned": "2^10",
+   "latex": "2^{10}",
+   "hwp": "2^{10}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ],
+     [
+      "atom",
+      "10",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "e^x",
+   "ok": true,
+   "cleaned": "e^x",
+   "latex": "e^{x}",
+   "hwp": "e^{x}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "e",
+      []
+     ],
+     [
+      "atom",
+      "x",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "sqrt(x^2+1)",
+   "ok": true,
+   "cleaned": "sqrt(x^2+1)",
+   "latex": "\\sqrt{x^{2} + 1}",
+   "hwp": "sqrt{x^{2} + 1}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "binary",
+      "+",
+      [
+       [
+        "sup",
+        "",
+        [
+         [
+          "atom",
+          "x",
+          []
+         ],
+         [
+          "atom",
+          "2",
+          []
+         ]
+        ]
+       ],
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "sqrt 2",
+   "ok": true,
+   "cleaned": "sqrt 2",
+   "latex": "\\sqrt{2}",
+   "hwp": "sqrt{2}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "√3",
+   "ok": true,
+   "cleaned": "√3",
+   "latex": "\\sqrt{3}",
+   "hwp": "sqrt{3}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "atom",
+      "3",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "√(3)",
+   "ok": true,
+   "cleaned": "√(3)",
+   "latex": "\\sqrt{3}",
+   "hwp": "sqrt{3}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "atom",
+      "3",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "루트2",
+   "ok": true,
+   "cleaned": "루트2",
+   "latex": "\\sqrt{2}",
+   "hwp": "sqrt{2}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "루트(5)",
+   "ok": true,
+   "cleaned": "루트(5)",
+   "latex": "\\sqrt{5}",
+   "hwp": "sqrt{5}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "atom",
+      "5",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "pi",
+   "ok": true,
+   "cleaned": "pi",
+   "latex": "\\pi",
+   "hwp": "pi",
+   "tree": [
+    "atom",
+    "π",
+    []
+   ]
+  },
+  {
+   "source": "2pi",
+   "ok": true,
+   "cleaned": "2pi",
+   "latex": "2 \\pi",
+   "hwp": "2 pi",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ],
+     [
+      "atom",
+      "π",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "pi/2",
+   "ok": true,
+   "cleaned": "pi/2",
+   "latex": "\\frac{\\pi}{2}",
+   "hwp": "{pi} over {2}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "atom",
+      "π",
+      []
+     ],
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "infty",
+   "ok": true,
+   "cleaned": "infty",
+   "latex": "\\infty",
+   "hwp": "inf",
+   "tree": [
+    "atom",
+    "∞",
+    []
+   ]
+  },
+  {
+   "source": "inf",
+   "ok": true,
+   "cleaned": "inf",
+   "latex": "\\infty",
+   "hwp": "inf",
+   "tree": [
+    "atom",
+    "∞",
+    []
+   ]
+  },
+  {
+   "source": "-inf",
+   "ok": true,
+   "cleaned": "-inf",
+   "latex": "-\\infty",
+   "hwp": "-inf",
+   "tree": [
+    "unary",
+    "-",
+    [
+     [
+      "atom",
+      "∞",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "|x|",
+   "ok": true,
+   "cleaned": "|x|",
+   "latex": "\\left|x\\right|",
+   "hwp": "left|x right|",
+   "tree": [
+    "abs",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "|x-1|+|x+1|",
+   "ok": false,
+   "error": "'+' 뒤에 값을 입력해주세요."
+  },
+  {
+   "source": "x<=y",
+   "ok": true,
+   "cleaned": "x<=y",
+   "latex": "x \\leq y",
+   "hwp": "x leq y",
+   "tree": [
+    "binary",
+    "≤",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "y",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x>=y",
+   "ok": true,
+   "cleaned": "x>=y",
+   "latex": "x \\geq y",
+   "hwp": "x geq y",
+   "tree": [
+    "binary",
+    "≥",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "y",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x!=y",
+   "ok": true,
+   "cleaned": "x!=y",
+   "latex": "x \\neq y",
+   "hwp": "x ≠ y",
+   "tree": [
+    "binary",
+    "≠",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "y",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x<>y",
+   "ok": true,
+   "cleaned": "x<>y",
+   "latex": "x \\neq y",
+   "hwp": "x ≠ y",
+   "tree": [
+    "binary",
+    "≠",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "y",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a<b",
+   "ok": true,
+   "cleaned": "a<b",
+   "latex": "a < b",
+   "hwp": "a < b",
+   "tree": [
+    "binary",
+    "<",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a>b",
+   "ok": true,
+   "cleaned": "a>b",
+   "latex": "a > b",
+   "hwp": "a > b",
+   "tree": [
+    "binary",
+    ">",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a=b",
+   "ok": true,
+   "cleaned": "a=b",
+   "latex": "a = b",
+   "hwp": "a = b",
+   "tree": [
+    "binary",
+    "=",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x=1,y=2",
+   "ok": true,
+   "cleaned": "x=1,y=2",
+   "latex": "x = 1, y = 2",
+   "hwp": "x = 1, y = 2",
+   "tree": [
+    "sequence",
+    "",
+    [
+     [
+      "binary",
+      "=",
+      [
+       [
+        "atom",
+        "x",
+        []
+       ],
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ],
+     [
+      "binary",
+      "=",
+      [
+       [
+        "atom",
+        "y",
+        []
+       ],
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "1, 2, 3",
+   "ok": true,
+   "cleaned": "1, 2, 3",
+   "latex": "1, 2, 3",
+   "hwp": "1, 2, 3",
+   "tree": [
+    "sequence",
+    "",
+    [
+     [
+      "atom",
+      "1",
+      []
+     ],
+     [
+      "atom",
+      "2",
+      []
+     ],
+     [
+      "atom",
+      "3",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "(1,2)",
+   "ok": true,
+   "cleaned": "(1,2)",
+   "latex": "\\left(1, 2\\right)",
+   "hwp": "left(1, 2 right)",
+   "tree": [
+    "paren",
+    "",
+    [
+     [
+      "sequence",
+      "",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ],
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a*b",
+   "ok": true,
+   "cleaned": "a*b",
+   "latex": "a \\times b",
+   "hwp": "a times b",
+   "tree": [
+    "binary",
+    "*",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a×b",
+   "ok": true,
+   "cleaned": "a×b",
+   "latex": "a \\times b",
+   "hwp": "a times b",
+   "tree": [
+    "binary",
+    "×",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a·b",
+   "ok": true,
+   "cleaned": "a·b",
+   "latex": "a \\cdot b",
+   "hwp": "a cdot b",
+   "tree": [
+    "binary",
+    "·",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a÷b",
+   "ok": true,
+   "cleaned": "a÷b",
+   "latex": "a \\div b",
+   "hwp": "a div b",
+   "tree": [
+    "binary",
+    "÷",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a−b",
+   "ok": true,
+   "cleaned": "a−b",
+   "latex": "a - b",
+   "hwp": "a - b",
+   "tree": [
+    "binary",
+    "-",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a/b/c",
+   "ok": true,
+   "cleaned": "a/b/c",
+   "latex": "\\frac{\\frac{a}{b}}{c}",
+   "hwp": "{{a} over {b}} over {c}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "fraction",
+      "/",
+      [
+       [
+        "atom",
+        "a",
+        []
+       ],
+       [
+        "atom",
+        "b",
+        []
+       ]
+      ]
+     ],
+     [
+      "atom",
+      "c",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "1/2/3",
+   "ok": true,
+   "cleaned": "1/2/3",
+   "latex": "\\frac{\\frac{1}{2}}{3}",
+   "hwp": "{{1} over {2}} over {3}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "fraction",
+      "/",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ],
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ],
+     [
+      "atom",
+      "3",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "-x",
+   "ok": true,
+   "cleaned": "-x",
+   "latex": "-x",
+   "hwp": "-x",
+   "tree": [
+    "unary",
+    "-",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "+x",
+   "ok": true,
+   "cleaned": "+x",
+   "latex": "+x",
+   "hwp": "+x",
+   "tree": [
+    "unary",
+    "+",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "--x",
+   "ok": true,
+   "cleaned": "--x",
+   "latex": "--x",
+   "hwp": "--x",
+   "tree": [
+    "unary",
+    "-",
+    [
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "x",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^2^3",
+   "ok": true,
+   "cleaned": "x^2^3",
+   "latex": "x^{2^{3}}",
+   "hwp": "x^{2^{3}}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "sup",
+      "",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ],
+       [
+        "atom",
+        "3",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x_1^2",
+   "ok": true,
+   "cleaned": "x_1^2",
+   "latex": "x_{1^{2}}",
+   "hwp": "x_{1^{2}}",
+   "tree": [
+    "sub",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "sup",
+      "",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ],
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^2_1",
+   "ok": true,
+   "cleaned": "x^2_1",
+   "latex": "x^{2_{1}}",
+   "hwp": "x^{2_{1}}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "sub",
+      "",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ],
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "0.5",
+   "ok": true,
+   "cleaned": "0.5",
+   "latex": "0.5",
+   "hwp": "0.5",
+   "tree": [
+    "atom",
+    "0.5",
+    []
+   ]
+  },
+  {
+   "source": ".5",
+   "ok": true,
+   "cleaned": ".5",
+   "latex": ".5",
+   "hwp": ".5",
+   "tree": [
+    "atom",
+    ".5",
+    []
+   ]
+  },
+  {
+   "source": "3.14",
+   "ok": true,
+   "cleaned": "3.14",
+   "latex": "3.14",
+   "hwp": "3.14",
+   "tree": [
+    "atom",
+    "3.14",
+    []
+   ]
+  },
+  {
+   "source": "1.2.3",
+   "ok": false,
+   "error": "'.3' 앞뒤를 확인해주세요."
+  },
+  {
+   "source": "10",
+   "ok": true,
+   "cleaned": "10",
+   "latex": "10",
+   "hwp": "10",
+   "tree": [
+    "atom",
+    "10",
+    []
+   ]
+  },
+  {
+   "source": "007",
+   "ok": true,
+   "cleaned": "007",
+   "latex": "007",
+   "hwp": "007",
+   "tree": [
+    "atom",
+    "007",
+    []
+   ]
+  },
+  {
+   "source": "  sqrt(2)  ",
+   "ok": true,
+   "cleaned": "sqrt(2)",
+   "latex": "\\sqrt{2}",
+   "hwp": "sqrt{2}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "a b",
+   "ok": true,
+   "cleaned": "a b",
+   "latex": "a b",
+   "hwp": "a b",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "ab",
+   "ok": false,
+   "error": "'ab'은 현재 수식 범위에서 지원하지 않습니다. 한글 변환 후 후보정해주세요."
+  },
+  {
+   "source": "2 x",
+   "ok": true,
+   "cleaned": "2 x",
+   "latex": "2 x",
+   "hwp": "2 x",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ],
+     [
+      "atom",
+      "x",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "(a)/(b)",
+   "ok": true,
+   "cleaned": "(a)/(b)",
+   "latex": "\\frac{a}{b}",
+   "hwp": "{a} over {b}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "atom",
+      "a",
+      []
+     ],
+     [
+      "atom",
+      "b",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "((a))/((b))",
+   "ok": true,
+   "cleaned": "((a))/((b))",
+   "latex": "\\frac{\\left(a\\right)}{\\left(b\\right)}",
+   "hwp": "{left(a right)} over {left(b right)}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "paren",
+      "",
+      [
+       [
+        "atom",
+        "a",
+        []
+       ]
+      ]
+     ],
+     [
+      "paren",
+      "",
+      [
+       [
+        "atom",
+        "b",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "(1/2)",
+   "ok": true,
+   "cleaned": "(1/2)",
+   "latex": "\\left(\\frac{1}{2}\\right)",
+   "hwp": "left({1} over {2} right)",
+   "tree": [
+    "paren",
+    "",
+    [
+     [
+      "fraction",
+      "/",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ],
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "1/(2/3)",
+   "ok": true,
+   "cleaned": "1/(2/3)",
+   "latex": "\\frac{1}{\\frac{2}{3}}",
+   "hwp": "{1} over {{2} over {3}}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "atom",
+      "1",
+      []
+     ],
+     [
+      "fraction",
+      "/",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ],
+       [
+        "atom",
+        "3",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "sqrt(1/2)",
+   "ok": true,
+   "cleaned": "sqrt(1/2)",
+   "latex": "\\sqrt{\\frac{1}{2}}",
+   "hwp": "sqrt{{1} over {2}}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "fraction",
+      "/",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ],
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "abs(-3)",
+   "ok": true,
+   "cleaned": "abs(-3)",
+   "latex": "\\left|-3\\right|",
+   "hwp": "left|-3 right|",
+   "tree": [
+    "abs",
+    "",
+    [
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "3",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "|-3|",
+   "ok": true,
+   "cleaned": "|-3|",
+   "latex": "\\left|-3\\right|",
+   "hwp": "left|-3 right|",
+   "tree": [
+    "abs",
+    "",
+    [
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "3",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^(1/2)",
+   "ok": true,
+   "cleaned": "x^(1/2)",
+   "latex": "x^{\\frac{1}{2}}",
+   "hwp": "x^{{1} over {2}}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "fraction",
+      "/",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ],
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x_(i,j)",
+   "ok": true,
+   "cleaned": "x_(i,j)",
+   "latex": "x_{i, j}",
+   "hwp": "x_{i, j}",
+   "tree": [
+    "sub",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "sequence",
+      "",
+      [
+       [
+        "atom",
+        "i",
+        []
+       ],
+       [
+        "atom",
+        "j",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "sqrt(2,3)",
+   "ok": true,
+   "cleaned": "sqrt(2,3)",
+   "latex": "\\sqrt{2, 3}",
+   "hwp": "sqrt{2, 3}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "sequence",
+      "",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ],
+       [
+        "atom",
+        "3",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "f",
+   "ok": true,
+   "cleaned": "f",
+   "latex": "f",
+   "hwp": "f",
+   "tree": [
+    "atom",
+    "f",
+    []
+   ]
+  },
+  {
+   "source": "F",
+   "ok": true,
+   "cleaned": "F",
+   "latex": "F",
+   "hwp": "F",
+   "tree": [
+    "atom",
+    "F",
+    []
+   ]
+  },
+  {
+   "source": "",
+   "ok": false,
+   "error": "수식을 입력해주세요."
+  },
+  {
+   "source": "   ",
+   "ok": false,
+   "error": "수식을 입력해주세요."
+  },
+  {
+   "source": "sin(x)",
+   "ok": false,
+   "error": "'sin'은 현재 수식 범위에서 지원하지 않습니다. 한글 변환 후 후보정해주세요."
+  },
+  {
+   "source": "log2",
+   "ok": false,
+   "error": "'log'은 현재 수식 범위에서 지원하지 않습니다. 한글 변환 후 후보정해주세요."
+  },
+  {
+   "source": "abc",
+   "ok": false,
+   "error": "'abc'은 현재 수식 범위에서 지원하지 않습니다. 한글 변환 후 후보정해주세요."
+  },
+  {
+   "source": "가",
+   "ok": false,
+   "error": "한글은 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "ㄱ",
+   "ok": false,
+   "error": "한글은 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "ㅏ",
+   "ok": false,
+   "error": "한글은 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "x+",
+   "ok": false,
+   "error": "'+' 뒤에 값을 입력해주세요."
+  },
+  {
+   "source": "x-",
+   "ok": false,
+   "error": "'-' 뒤에 값을 입력해주세요."
+  },
+  {
+   "source": "*x",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "/2",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "2/",
+   "ok": false,
+   "error": "'/' 뒤에 값을 입력해주세요."
+  },
+  {
+   "source": "(",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": ")",
+   "ok": false,
+   "error": "괄호 안의 수식을 확인해주세요."
+  },
+  {
+   "source": "(()",
+   "ok": false,
+   "error": "괄호 안에 값을 입력해주세요."
+  },
+  {
+   "source": "())",
+   "ok": false,
+   "error": "괄호 안에 값을 입력해주세요."
+  },
+  {
+   "source": "sqrt(",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "sqrt",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "abs",
+   "ok": false,
+   "error": "절댓값은 abs(값)처럼 입력해주세요."
+  },
+  {
+   "source": "abs(",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "abs x",
+   "ok": false,
+   "error": "절댓값은 abs(값)처럼 입력해주세요."
+  },
+  {
+   "source": "|",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "||",
+   "ok": false,
+   "error": "절댓값 안에 값을 입력해주세요."
+  },
+  {
+   "source": "|x",
+   "ok": false,
+   "error": "절댓값을 닫는 | 기호가 필요합니다."
+  },
+  {
+   "source": "x^",
+   "ok": false,
+   "error": "지수 값을 입력해주세요."
+  },
+  {
+   "source": "x_",
+   "ok": false,
+   "error": "아래첨자 값을 입력해주세요."
+  },
+  {
+   "source": "x^)",
+   "ok": false,
+   "error": "지수 값을 입력해주세요."
+  },
+  {
+   "source": "1,",
+   "ok": false,
+   "error": "쉼표 뒤에 값을 입력해주세요."
+  },
+  {
+   "source": ",1",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "1,,2",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "a==b",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "a=",
+   "ok": false,
+   "error": "'=' 뒤에 값을 입력해주세요."
+  },
+  {
+   "source": "=a",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "x$",
+   "ok": false,
+   "error": "'$' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "#",
+   "ok": false,
+   "error": "'#' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "@",
+   "ok": false,
+   "error": "'@' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "é",
+   "ok": false,
+   "error": "'é' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "ß",
+   "ok": false,
+   "error": "'ß' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "²",
+   "ok": false,
+   "crash": "AssertionError"
+  },
+  {
+   "source": "x²",
+   "ok": false,
+   "crash": "AssertionError"
+  },
+  {
+   "source": "½",
+   "ok": false,
+   "error": "'½' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "∑",
+   "ok": false,
+   "error": "'∑' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "α",
+   "ok": false,
+   "error": "'α' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "θ",
+   "ok": false,
+   "error": "'θ' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+   "ok": false,
+   "error": "수식은 240자 이내로 입력해주세요."
+  },
+  {
+   "source": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "ok": false,
+   "error": "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'은 현재 수식 범위에서 지원하지 않습니다. 한글 변환 후 후보정해주세요."
+  },
+  {
+   "source": "a<",
+   "ok": false,
+   "error": "'<' 뒤에 값을 입력해주세요."
+  },
+  {
+   "source": ">",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "1 2",
+   "ok": false,
+   "error": "'2' 앞뒤를 확인해주세요."
+  },
+  {
+   "source": "2(3)",
+   "ok": true,
+   "cleaned": "2(3)",
+   "latex": "2 \\left(3\\right)",
+   "hwp": "2 left(3 right)",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "2",
+      []
+     ],
+     [
+      "paren",
+      "",
+      [
+       [
+        "atom",
+        "3",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "π2",
+   "ok": false,
+   "error": "'2' 앞뒤를 확인해주세요."
+  },
+  {
+   "source": "∞∞",
+   "ok": true,
+   "cleaned": "∞∞",
+   "latex": "\\infty \\infty",
+   "hwp": "inf inf",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "∞",
+      []
+     ],
+     [
+      "atom",
+      "∞",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x(1)",
+   "ok": true,
+   "cleaned": "x(1)",
+   "latex": "x \\left(1\\right)",
+   "hwp": "x left(1 right)",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "paren",
+      "",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": ".",
+   "ok": false,
+   "error": "'.' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "..5",
+   "ok": false,
+   "error": "'.' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "1..2",
+   "ok": false,
+   "error": "'.' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "a=<b",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "x<=",
+   "ok": false,
+   "error": "'≤' 뒤에 값을 입력해주세요."
+  },
+  {
+   "source": "<=x",
+   "ok": false,
+   "error": "숫자나 문자를 입력해주세요."
+  },
+  {
+   "source": "1/-2",
+   "ok": true,
+   "cleaned": "1/-2",
+   "latex": "\\frac{1}{-2}",
+   "hwp": "{1} over {-2}",
+   "tree": [
+    "fraction",
+    "/",
+    [
+     [
+      "atom",
+      "1",
+      []
+     ],
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "x^-y^2",
+   "ok": true,
+   "cleaned": "x^-y^2",
+   "latex": "x^{-y^{2}}",
+   "hwp": "x^{-y^{2}}",
+   "tree": [
+    "sup",
+    "",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "unary",
+      "-",
+      [
+       [
+        "sup",
+        "",
+        [
+         [
+          "atom",
+          "y",
+          []
+         ],
+         [
+          "atom",
+          "2",
+          []
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "-x^2",
+   "ok": true,
+   "cleaned": "-x^2",
+   "latex": "-x^{2}",
+   "hwp": "-x^{2}",
+   "tree": [
+    "unary",
+    "-",
+    [
+     [
+      "sup",
+      "",
+      [
+       [
+        "atom",
+        "x",
+        []
+       ],
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "sqrt-2",
+   "ok": true,
+   "cleaned": "sqrt-2",
+   "latex": "\\sqrt{-2}",
+   "hwp": "sqrt{-2}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "2",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "√-1",
+   "ok": true,
+   "cleaned": "√-1",
+   "latex": "\\sqrt{-1}",
+   "hwp": "sqrt{-1}",
+   "tree": [
+    "root",
+    "",
+    [
+     [
+      "unary",
+      "-",
+      [
+       [
+        "atom",
+        "1",
+        []
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "①",
+   "ok": false,
+   "crash": "AssertionError"
+  },
+  {
+   "source": ".²",
+   "ok": false,
+   "crash": "AssertionError"
+  },
+  {
+   "source": "٣",
+   "ok": true,
+   "cleaned": "٣",
+   "latex": "٣",
+   "hwp": "٣",
+   "tree": [
+    "atom",
+    "٣",
+    []
+   ]
+  },
+  {
+   "source": "３",
+   "ok": true,
+   "cleaned": "３",
+   "latex": "３",
+   "hwp": "３",
+   "tree": [
+    "atom",
+    "３",
+    []
+   ]
+  },
+  {
+   "source": "x３",
+   "ok": false,
+   "error": "'３' 앞뒤를 확인해주세요."
+  },
+  {
+   "source": ".٣",
+   "ok": true,
+   "cleaned": ".٣",
+   "latex": ".٣",
+   "hwp": ".٣",
+   "tree": [
+    "atom",
+    ".٣",
+    []
+   ]
+  },
+  {
+   "source": "1.٣",
+   "ok": true,
+   "cleaned": "1.٣",
+   "latex": "1.٣",
+   "hwp": "1.٣",
+   "tree": [
+    "atom",
+    "1.٣",
+    []
+   ]
+  },
+  {
+   "source": "ｘ",
+   "ok": false,
+   "error": "'ｘ' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "𝑥",
+   "ok": false,
+   "error": "'𝑥' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "😀",
+   "ok": false,
+   "error": "'😀' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "ok": false,
+   "error": "'😀' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "　x　",
+   "ok": true,
+   "cleaned": "x",
+   "latex": "x",
+   "hwp": "x",
+   "tree": [
+    "atom",
+    "x",
+    []
+   ]
+  },
+  {
+   "source": "\u001cx\u001f",
+   "ok": true,
+   "cleaned": "x",
+   "latex": "x",
+   "hwp": "x",
+   "tree": [
+    "atom",
+    "x",
+    []
+   ]
+  },
+  {
+   "source": "1",
+   "ok": true,
+   "cleaned": "1",
+   "latex": "1",
+   "hwp": "1",
+   "tree": [
+    "atom",
+    "1",
+    []
+   ]
+  },
+  {
+   "source": "x y",
+   "ok": true,
+   "cleaned": "x y",
+   "latex": "x y",
+   "hwp": "x y",
+   "tree": [
+    "binary",
+    "implicit",
+    [
+     [
+      "atom",
+      "x",
+      []
+     ],
+     [
+      "atom",
+      "y",
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "source": "﻿x",
+   "ok": false,
+   "error": "'﻿' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "x​y",
+   "ok": false,
+   "error": "'​' 문자는 수식 입력에서 지원하지 않습니다."
+  },
+  {
+   "source": "1 2",
+   "ok": false,
+   "error": "'2' 앞뒤를 확인해주세요."
+  }
+ ]
+}

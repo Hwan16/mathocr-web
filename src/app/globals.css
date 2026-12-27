@@ -21,6 +21,19 @@
   word-break: keep-all;
 }
 
+/* 수식(temml → MathML) 보정 — 12-13 결과 미리보기에서 행렬·연립이 납작하고 첨자 위치가 틀어진 원인.
+   ① 위 `*` 규칙이 mi·mo·mtable 같은 수식 자식 요소에도 글꼴을 직접 걸어, math 에 지정된 수식 글꼴
+      (Cambria Math·STIX — OpenType MATH 표가 있는 글꼴)을 덮어쓴다. 첨자·분수·괄호 크기는 그 표로 정해지므로
+      Pretendard 로는 어긋난다. 상속으로 되돌린다(.mathscr·.tml-prime 은 더 구체적인 선택자라 그대로 이긴다).
+   ② Tailwind 기본 리셋(* { padding: 0 })이 브라우저 기본값 mtd { padding: 0.5ex 0.4em } 을 지워 행렬 줄이 붙는다.
+      temml 은 그 기본값을 전제로 만들어졌다(첫 열 padding-left 만 인라인으로 0). 되돌린다. */
+math * {
+  font-family: inherit;
+}
+math mtd {
+  padding: 0.5ex 0.4em;
+}
+
 html {
   /* sticky 헤더(4rem) + 띠 배너 높이(AnnouncementBar가 갱신) 만큼 앵커 착지를 내린다 */
   scroll-padding-top: calc(4rem + var(--announcement-h, 48px));

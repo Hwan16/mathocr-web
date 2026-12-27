@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseOrderId } from "@/lib/payments";
+import { isKnownPlanPrice } from "@/lib/plans";
 import { sendAdminAlert } from "@/lib/admin-alert";
 import { escapeHtml } from "@/lib/provider-outage";
 import { isPaymentsKilled } from "@/lib/service-flags";
@@ -102,11 +103,19 @@ export async function POST(request: NextRequest) {
   if (!parsed) {
     return fail(request, "주문번호 형식이 올바르지 않습니다.");
   }
-  if (Number(amountStr) !== parsed.plan.price) {
+  // 승인은 '지금 가격'만 — 가격을 바꾸기 전에 열어 둔 화면에서 온 그 플랜의 다른 알려진 가격은
+  // 승인하지 않고(카드에서 돈이 안 빠짐) 새로 열어 달라고 안내한다(D-072).
+  const authAmount = Number(amountStr);
+  if (authAmount !== parsed.plan.price) {
     console.error(
       `[payments/nice/return] 금액 불일치: order=${orderId} auth=${amountStr} expected=${parsed.plan.price}`
     );
-    return fail(request, "결제 금액이 플랜 가격과 일치하지 않습니다.");
+    return fail(
+      request,
+      isKnownPlanPrice(parsed.plan.id, authAmount)
+        ? "요금이 바뀌었어요. 결제되지 않았으니 충전 화면을 새로 열어 다시 결제해 주세요."
+        : "결제 금액이 플랜 가격과 일치하지 않습니다."
+    );
   }
 
   // kill switch 재검사 (LA-06): 최초 검사(라우트 진입) 이후 본문 파싱·서명

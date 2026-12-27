@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { metaPixelTrack } from "@/lib/meta-pixel";
 import { naverWcsTrans } from "@/lib/naver-wcs";
+import ContinueOnWebButton from "@/components/charge/ContinueOnWebButton";
+import { useWebEntryOpen } from "@/components/WebEntryProvider";
 
 type State =
   | { phase: "confirming" }
@@ -50,6 +52,9 @@ function SuccessInner() {
   const sp = useSearchParams();
   const [state, setState] = useState<State>({ phase: "confirming" });
   const requested = useRef(false);
+  // 12-26 F6: 웹 변환 입구가 열려 있을 때만(서버 레이아웃이 isWebEntryOpen 으로 읽어 내려 준 값 — 다른 입구와 같은 판정, 못 읽으면 닫힘)
+  // [웹에서 이어서 변환하기]를 보인다. 이 화면은 변환 API 를 부르지 않는다(결제 처리와 무관 — 아래 승인 효과는 그대로).
+  const webOpen = useWebEntryOpen();
 
   useEffect(() => {
     // React StrictMode의 이중 실행으로 승인 API가 두 번 불리지 않게 가드
@@ -173,10 +178,12 @@ function SuccessInner() {
                 {formatDate(state.expiresAt)}
               </strong>
             </p>
+            {/* 웹 변환이 열려 있으면 이어서 변환하기가 주 버튼(올려 둔 시험지는 브라우저에 24시간 남아 그대로 이어진다), 대시보드는 조용하게 */}
+            <ContinueOnWebButton enabled={webOpen} />
             <div className="flex gap-3 justify-center">
               <a
                 href="/dashboard"
-                className="btn-primary px-5 py-2.5 rounded-lg text-sm"
+                className={`${webOpen ? "btn-outline" : "btn-primary"} px-5 py-2.5 rounded-lg text-sm`}
               >
                 내 대시보드
               </a>

@@ -1,6 +1,7 @@
 import { getAuthUser } from "@/lib/supabase/auth-helper";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { emailLedgerHmac, EMAIL_LEDGER_RETENTION_DAYS } from "@/lib/email-ledger";
 import {
   FILE_BOX_BUCKET,
   UPLOAD_URL_GRACE_MS,
@@ -23,6 +24,7 @@ const DELETE_RATE_LIMIT_WINDOW_MS = 10 * 60_000;
  *   2) 결제 기록에 이메일 스냅샷 기록 — 전자상거래법상 5년 보존(개인정보처리방침
  *      제3조). 이 단계가 실패하면(예: 0010 마이그레이션 미적용) 계정 삭제로
  *      진행하지 않는다 → 보존 의무 기록이 유실되는 일이 없다.
+ *   2-1) 재가입 초기화 차단 원장에 이메일 지문 기록(0032, 보유 1년) — 실패하면 탈퇴 중단
  *   3) 오변환 신고 이미지(Storage 'reports' 버킷) 삭제 — DB cascade 로는
  *      Storage 객체가 지워지지 않으므로 명시적으로 제거
  *   3-1) 내 파일함 보관 파일(Storage 'file-box' 버킷) 삭제 — 같은 이유(D-054)
@@ -69,12 +71,23 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
 
-  // 관리자 계정은 셀프 탈퇴 차단 (운영 단일 계정 오삭제 방지)
-  const { data: profile } = await admin
+  // 관리자 계정은 셀프 탈퇴 차단 (운영 단일 계정 오삭제 방지). email 은 아래 원장 기록에 쓴다.
+  // 조회에 실패하면 관리자 여부를 모르므로 지우지 않는다.
+  const { data: profile, error: profileError } = await admin
     .from("profiles")
-    .select("role")
+    .select("role, email")
     .eq("id", user.id)
     .maybeSingle();
+  if (profileError) {
+    console.error("[account/delete] profile lookup failed", {
+      user_id: user.id,
+      error: profileError.message,
+    });
+    return NextResponse.json(
+      { error: "탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해주세요." },
+      { status: 500 }
+    );
+  }
   if (profile?.role === "admin") {
     return NextResponse.json(
       { error: "관리자 계정은 이 화면에서 탈퇴할 수 없습니다." },
@@ -96,6 +109,47 @@ export async function POST(request: NextRequest) {
       { error: "탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해주세요." },
       { status: 500 }
     );
+  }
+
+  // 1-1) 재가입 초기화 차단 원장(0032) — 이메일 지문·가입 크레딧 지급 여부·웹 무료 사용 수를
+  //      남긴다(원문 이메일 저장 없음, 보유 1년). profiles 가 지워지기 전이어야 하고, 되돌릴 수
+  //      없는 삭제보다 먼저 한다. 기록하지 못하면 탈퇴를 멈춘다 — 그냥 지우면 같은 이메일로
+  //      다시 가입해 무료 크레딧을 또 받을 수 있다. (키 누락·지문 생성 불가도 같은 처리)
+  //      로그인 이메일을 바꾼 계정은 처음 가입한 이메일(profiles.email — 가입 때 한 번 기록되고
+  //      회원이 고칠 수 없음)도 함께 남긴다. 안 그러면 '이메일 변경 → 탈퇴 → 처음 이메일로 재가입'
+  //      으로 다시 받을 수 있다.
+  //      여기서 남긴 지문은 profiles 행에도 저장돼, 계정이 실제로 지워지는 순간 삭제 트리거(0032)가
+  //      그때의 최종 지급 여부·사용 수를 한 번 더 반영한다(아래 단계가 도는 사이에 지급받는 틈 차단).
+  const ledger = emailLedgerHmac(user.email);
+  if (!ledger.ok) {
+    console.error("[account/delete] email ledger fingerprint failed", {
+      user_id: user.id,
+      reason: ledger.reason,
+    });
+    return NextResponse.json(
+      { error: "탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해주세요." },
+      { status: 500 }
+    );
+  }
+  const fingerprints = new Set([ledger.hmac]);
+  const signupLedger = emailLedgerHmac(profile?.email);
+  if (signupLedger.ok) fingerprints.add(signupLedger.hmac);
+  for (const fingerprint of fingerprints) {
+    const { error: ledgerError } = await admin.rpc("ledger_record_deletion", {
+      p_user_id: user.id,
+      p_email_hmac: fingerprint,
+      p_retention_days: EMAIL_LEDGER_RETENTION_DAYS,
+    });
+    if (ledgerError) {
+      console.error("[account/delete] email ledger record failed", {
+        user_id: user.id,
+        error: ledgerError.message,
+      });
+      return NextResponse.json(
+        { error: "탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해주세요." },
+        { status: 500 }
+      );
+    }
   }
 
   // 2) 신고 이미지 Storage 객체 삭제 (경로는 conversion_reports 행에서 수집)

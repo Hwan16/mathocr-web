@@ -201,10 +201,10 @@ export default function LatexToHwpPage() {
           <p>
             ChatGPT 수식은 이 변환기로 충분합니다. 하지만 시험지·교재처럼 <strong>이미 인쇄된 문제</strong>를 한글로 옮길
             때는 수식을 하나씩 옮길 필요가 없습니다. <strong>AI MathOCR</strong>은 수학 문제 PDF나 사진을 읽어
-            문제·수식·그림을 편집 가능한 한글(HWP) 문서로 만들어 주는 Windows 프로그램입니다.
+            문제·수식·그림을 편집 가능한 한글(HWP) 문서로 만들어 줍니다.
           </p>
           <ul className="list-disc pl-5 mt-3 space-y-1 text-[14.5px] text-blue-100/75">
-            <li>PC에 정품 한글(한컴오피스, 2014 이상 권장)이 설치되어 있어야 합니다.</li>
+            <li>PC 프로그램은 Windows에서 실행되고, PC에 정품 한글(한컴오피스, 2014 이상 권장)이 설치되어 있어야 합니다.</li>
             <li>회원가입하면 {SIGNUP_FREE_CREDITS}문제를 무료로 변환해 볼 수 있습니다.</li>
           </ul>
         </EndBand>

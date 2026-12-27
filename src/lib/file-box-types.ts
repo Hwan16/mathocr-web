@@ -6,7 +6,7 @@ export type PreviewBlock =
   | { t: "mathd"; v: string } // LaTeX, 별도 줄
   | { t: "hwp"; v: string } // LaTeX 원본이 없는 한글 수식 — 글자로 보여 준다
   | { t: "br" }
-  | { t: "img" } // 그림 자리(미리보기 그림은 첫 그림 하나만)
+  | { t: "img"; src?: string } // 그림 자리(미리보기 그림은 첫 그림 하나만. src 는 웹 변환 화면에서만 — 서버에 보내지 않음)
   | { t: "box"; kind: "condition" | "bogi"; items: PreviewBlock[] }
   | { t: "table"; rows: PreviewBlock[][][] };
 

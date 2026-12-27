@@ -1,4 +1,4 @@
-import { getAuthUser } from "@/lib/supabase/auth-helper";
+import { getBearerAuthUser } from "@/lib/supabase/auth-helper";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { notifyConversionStopped } from "@/lib/provider-outage-store";
@@ -7,9 +7,9 @@ import { NextRequest, NextResponse, after } from "next/server";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// 오류 로그 전송 (데스크톱 앱에서 호출)
+// 오류 로그 전송 (데스크톱 앱에서 호출) — 앱 토큰(Bearer)만 받는다. 웹 화면은 쓰지 않는다.
 export async function POST(request: NextRequest) {
-  const user = await getAuthUser();
+  const user = await getBearerAuthUser();
 
   if (!user) {
     return NextResponse.json({ error: "인증되지 않았습니다." }, { status: 401 });
@@ -66,7 +66,8 @@ export async function POST(request: NextRequest) {
 
   // 소유권 검증 (LA-10): 남의 conversion_id를 붙여 관리자 화면에서 다른
   // 사용자의 변환에 가짜 오류가 달려 보이는 것을 막는다 — 본인 소유가
-  // 아니면 로그 자체는 받되 연결만 끊는다(null).
+  // 아니면 로그 자체는 받되 연결만 끊는다(null). 웹 변환도 연결하지 않는다
+  // (웹의 장애 기록은 서버가 정산 때 직접 남긴다).
   let ownedConversionId: string | null = null;
   if (typeof conversion_id === "string" && UUID_RE.test(conversion_id)) {
     const { data: conv } = await admin
@@ -74,6 +75,7 @@ export async function POST(request: NextRequest) {
       .select("id")
       .eq("id", conversion_id)
       .eq("user_id", user.id)
+      .eq("source", "app")
       .maybeSingle();
     if (conv) ownedConversionId = conversion_id;
   }

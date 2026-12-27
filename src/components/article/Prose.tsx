@@ -109,7 +109,7 @@ export function EndBand({
           {signupLabel ?? `시험지로 ${SIGNUP_FREE_CREDITS}문제 무료 변환해 보기`}
         </TrackedLink>
         <TrackedLink
-          href="/#guide"
+          href="/help/program-guide"
           label="guide_video"
           location={location}
           className="text-[15px] px-5 py-3 rounded-lg text-center border border-white/30 text-white hover:bg-white/10 transition-colors"

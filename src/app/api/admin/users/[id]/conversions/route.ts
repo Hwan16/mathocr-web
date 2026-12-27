@@ -18,6 +18,19 @@ async function requireAdmin() {
   return user;
 }
 
+// 이력 표가 쓰는 칸. source('app'|'web')는 0031 에서 생긴 칸이라 따로 둔다 —
+// 코드가 마이그레이션보다 먼저 나가도 회원 상세가 깨지지 않게, 칸이 없다는 오류가 나면 source 만 빼고 다시 읽는다.
+const CONVERSION_COLUMNS =
+  "id, pdf_name, problem_count, solution_count, ai_solution_count, ai_solution_credits, credits_used, refunded_credits, status, created_at";
+
+/** Postgres 42703(undefined_column)·PostgREST 스키마 캐시 오류 중 `source` 칸이 없다는 것만. 다른 오류는 false. */
+function isMissingSourceColumn(error: { code?: string | null; message?: string | null; details?: string | null }) {
+  const text = `${error.message ?? ""} ${error.details ?? ""}`;
+  const columnError =
+    error.code === "42703" || error.code === "PGRST204" || /column .*(does not exist|schema cache)/i.test(text);
+  return columnError && /\bsource\b/i.test(text);
+}
+
 // 관리자: 특정 사용자의 변환 이력 — 유저 상세 보기(CS)용
 export async function GET(
   request: NextRequest,
@@ -32,14 +45,19 @@ export async function GET(
   const limit = clampInt(request.nextUrl.searchParams.get("limit"), 20, 1, 100);
 
   const adminClient = createAdminClient();
-  const { data, error } = await adminClient
-    .from("conversions")
-    .select(
-      "id, pdf_name, problem_count, solution_count, ai_solution_count, ai_solution_credits, credits_used, refunded_credits, status, created_at"
-    )
-    .eq("user_id", targetUserId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const readConversions = (columns: string) =>
+    adminClient
+      .from("conversions")
+      .select(columns)
+      .eq("user_id", targetUserId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+  let { data, error } = await readConversions(`${CONVERSION_COLUMNS}, source`);
+  if (error && isMissingSourceColumn(error)) {
+    console.warn("[admin/users/conversions:GET] conversions.source missing — reading without it (0031 not applied yet?)");
+    ({ data, error } = await readConversions(CONVERSION_COLUMNS));
+  }
 
   if (error) {
     console.error("[admin/users/conversions:GET] query failed", error);

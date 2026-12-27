@@ -43,13 +43,15 @@ export type PlanSnapshot = {
   price: number;
 };
 
-export function toPlanSnapshot(plan: Plan): PlanSnapshot {
+// price 는 '지금 요금'이 아니라 '실제로 낸 금액'이다 — 가격을 바꾼 뒤에 옛 가격 결제를 기록해도
+// 이벤트 금액과 같아야 관리자 복구가 거절하지 않는다(D-072).
+export function toPlanSnapshot(plan: Plan, paidAmount: number): PlanSnapshot {
   return {
     plan_id: plan.id,
     plan_name: plan.name,
     credits: plan.credits,
     validity_days: plan.validityDays,
-    price: plan.price,
+    price: paidAmount,
   };
 }
 
@@ -92,7 +94,7 @@ export async function recordApprovedEvent(
   try {
     await upsertEvent(`${info.tid}:approved`, "approved", info, {
       source,
-      plan_snapshot: toPlanSnapshot(plan),
+      plan_snapshot: toPlanSnapshot(plan, info.amount),
     });
   } catch (e) {
     console.warn(
@@ -113,7 +115,7 @@ export async function recordApprovalPendingEvent(
   try {
     await upsertEvent(`${info.tid}:approval_pending`, "approval_pending", info, {
       source: "nice_return",
-      plan_snapshot: toPlanSnapshot(plan),
+      plan_snapshot: toPlanSnapshot(plan, info.amount),
     });
   } catch (e) {
     console.warn(
@@ -166,7 +168,7 @@ export async function recordGrantFailure(
     const rawPayload: Record<string, unknown> = {
       source,
       detail,
-      plan_snapshot: toPlanSnapshot(plan),
+      plan_snapshot: toPlanSnapshot(plan, info.amount),
     };
     const { isNew } = await upsertEvent(
       eventKey,

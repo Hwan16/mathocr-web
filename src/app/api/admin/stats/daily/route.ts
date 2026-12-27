@@ -1,6 +1,6 @@
 import { getAuthUser } from "@/lib/supabase/auth-helper";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PLANS } from "@/lib/plans";
+import { planByPaidAmount } from "@/lib/plans";
 import { NextRequest, NextResponse } from "next/server";
 
 async function requireAdmin() {
@@ -163,17 +163,13 @@ export async function GET(request: NextRequest) {
     day.signup_sources[source] = (day.signup_sources[source] ?? 0) + 1;
   }
 
-  // 플랜 구분은 결제 금액으로 판별 (payments에 플랜 컬럼이 없음)
-  const planIdByPrice = new Map<number, "starter" | "basic" | "pro">(
-    PLANS.map((p) => [p.price, p.id])
-  );
+  // 플랜 구분은 결제 금액으로 판별 (payments에 플랜 컬럼이 없음) — 원래 가격·기념가 모두(lib/plans.ts)
   for (const row of paymentRows) {
     const day = byDate.get(kstDateKey(row.created_at));
     if (!day) continue;
     day.revenue += row.amount;
     day.purchases.total += 1;
-    const planId = planIdByPrice.get(row.amount);
-    day.purchases[planId ?? "other"] += 1;
+    day.purchases[planByPaidAmount(row.amount)?.id ?? "other"] += 1;
   }
 
   for (const row of conversionRows) {

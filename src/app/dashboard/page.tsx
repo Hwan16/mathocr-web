@@ -10,6 +10,9 @@ import { trackEvent } from "@/lib/analytics";
 import { DOWNLOAD_URL, DOWNLOAD_LABEL } from "@/lib/download";
 import Wordmark from "@/components/Wordmark";
 import FolderIcon from "@/components/FolderIcon";
+import NewConvertButton from "@/components/NewConvertButton";
+import DashboardWebBox, { welcomeBox } from "@/components/DashboardWebBox";
+import { useWebEntryOpen } from "@/components/WebEntryProvider";
 import { DashboardSkeleton, CreditHistorySkeleton } from "@/components/Skeleton";
 
 interface Profile {
@@ -37,6 +40,8 @@ type PromoNotice =
   | { type: "ip_limit" };
 
 export default function DashboardPage() {
+  // 웹 변환 입구가 열려 있나 — 서버(dashboard/layout.tsx)가 읽은 값. 꺼져 있거나 못 읽으면 닫힘(상단 [새 시험지 변환] 버튼이 안 보인다)
+  const webOpen = useWebEntryOpen();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [conversions, setConversions] = useState<Conversion[]>([]);
@@ -154,6 +159,9 @@ export default function DashboardPage() {
     return <DashboardSkeleton />;
   }
 
+  // 맨 위 안내 상자(변환 이력 0건일 때만): 웹 입구가 열려 있으면 웹 변환 안내, 닫혀 있으면 아래 '프로그램 미설치' 안내 그대로(DashboardWebBox.tsx)
+  const welcome = welcomeBox({ loading, totalConversions, webOpen });
+
   return (
     <div className="min-h-screen">
       {/* Nav */}
@@ -161,9 +169,12 @@ export default function DashboardPage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
           <a href="/" className="flex items-center gap-2.5 shrink-0">
             <img src="/mathocr-icon.png" alt="AI MathOCR" width={36} height={36} />
-            <Wordmark decorative className="h-[13px] shrink-0 w-auto text-zinc-900" />
+            {/* [새 시험지 변환]이 더해진 폰 폭(<640)에서는 로고 글자를 숨겨 한 줄에 맞춘다(안 그러면 390px 에서 [로그아웃]이 화면 밖으로 밀린다) — 웹 변환이 닫혀 있으면 지금 모양 그대로 */}
+            <Wordmark decorative className={`h-[13px] shrink-0 w-auto text-zinc-900${webOpen ? " max-sm:hidden" : ""}`} />
           </a>
-          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className={`flex items-center ${webOpen ? "gap-2 min-[360px]:gap-3" : "gap-3"} sm:gap-4 min-w-0`}>
+            {/* 오른쪽 메뉴 맨 앞의 [＋ 새 시험지 변환] — 웹 변환이 열려 있을 때만(서버가 dashboard/layout.tsx 에서 읽어 context 로 내려 준다) */}
+            <NewConvertButton webOpen={webOpen} variant="nav" location="dashboard_nav" />
             {/* 새 기능이라 폴더 아이콘(보라)으로 눈에 띄게 — 글자는 다른 메뉴와 같은 회색 계열 */}
             <a
               href="/files"
@@ -252,11 +263,15 @@ export default function DashboardPage() {
           />
         )}
 
+        {/* 웹 변환 안내 — 변환 이력이 0건이고 웹 입구가 열려 있을 때 같은 자리에(2026-12-26 재시험 피드백:
+            설치 안내만 있으면 '웹에서는 변환이 안 되나?'로 읽힌다). 닫혀 있으면 아래 설치 안내가 그대로 나온다. */}
+        {welcome === "web" && <DashboardWebBox />}
+
         {/* 프로그램 미설치 안내 — 변환 이력이 0건인 계정에만.
             배경(2026-07-23): 가입 38명 중 17명(44.7%)이 변환 0건. 모바일 가입자가
             인증까지 마쳐도 "PC에서 프로그램을 받으라"는 안내를 받을 통로가 없었다
             (안내 메일은 마케팅 동의자 한정·동의율 5%, 마이페이지에 설치 문구 0건). */}
-        {!loading && totalConversions === 0 && (
+        {welcome === "install" && (
           <div className="mb-6 rounded-2xl border-2 border-[var(--accent)]/25 bg-gradient-to-br from-violet-50 to-white p-6">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
@@ -264,9 +279,9 @@ export default function DashboardPage() {
                   아직 프로그램을 설치하지 않으셨어요
                 </h2>
                 <p className="text-sm text-zinc-600 leading-relaxed">
-                  시험지 변환은{" "}
-                  <strong className="text-zinc-900">Windows PC 프로그램</strong>
-                  에서 진행돼요.{" "}
+                  PC 프로그램은{" "}
+                  <strong className="text-zinc-900">Windows</strong>
+                  에서 실행돼요.{" "}
                   {(profile?.credits ?? 0) > 0
                     ? "크레딧은 이 계정에 이미 지급되어 있습니다."
                     : "크레딧이 아직 반영되지 않았다면 잠시 후 새로고침해 주세요."}
@@ -406,19 +421,42 @@ export default function DashboardPage() {
         {/* Promo Code */}
         <PromoRedeemCard onRedeemed={loadData} />
 
-        {/* 약관 개정 사전 공지 (약관 제10조의 서비스 내 공지, 공지 2026-11-18 HWPX 전환 + 2026-12-10
-            웹사이트 변환 — 둘 다 시행 2026-12-19라 한 줄로 합침) — 이전 개정 때와 같은 한 줄 형식.
-            시행일(2026-12-19)이 지나면 삭제. */}
-        <p className="mb-10 text-sm text-zinc-600">
-          2026년 12월 19일부터 서비스 이용약관이 일부 개정됩니다(변환 결과물이 HWPX 형식의 한글
-          문서 파일로 바뀜 · 웹사이트 변환과 그 이용 기준 추가) —{" "}
-          <a
-            href="/terms"
-            className="text-[var(--accent)] underline underline-offset-2 hover:opacity-80 transition-opacity"
-          >
-            개정 내용 보기
-          </a>
-        </p>
+        {/* 약관 개정 사전 공지 (약관 제10조의 서비스 내 공지) — 시행일이 다른 개정은 줄을 나눠 쓴다. 이전 개정 때와 같은 한 줄 형식.
+            (2026-12-19 시행분 — 공지 11-18 HWPX 전환 + 12-10 웹사이트 변환 — 은 시행일에 본문 반영 후 이 줄을 지웠다.)
+            ① 2027-01-05 시행(공지 12-28 웹사이트 무료 이용 범위 5→10 · 새 가입자 무료 크레딧 15→10 — terms/page.tsx 의 '공지 ③' 상자와
+               같은 뜻으로 맞출 것. 상자 문장이 바뀌면 이 줄도 같이 고친다)
+               → 01-05가 지나면 ① 줄을 지우고, terms 의 본문 교체·상자·헤더 예고 줄·CONSENT_VERSION 갱신(terms 상자 위 주석 참조)을 같이 한다.
+            ② 2027-02-01 시행(공지 12-28 가입 무료 혜택 중복 제공 제한·프로모션 코드 사용 제한·일일 이용 제한 — D-068, 불리할 수 있는 변경이라
+               30일 공지 + 이메일 개별 안내. terms/page.tsx 의 '공지 ④' 상자와 같은 뜻으로 맞출 것. 12-15 초안)
+               → 02-01이 지나면 ② 줄을 지우고, terms 의 상자·헤더 예고 줄·CONSENT_VERSION 갱신(terms 공지 ④ 위 주석 참조)을 같이 한다.
+            줄이 모두 없어지면 이 <div> 도 지운다. */}
+        <div className="mb-10 space-y-1 text-sm text-zinc-600">
+          <p>
+            2027년 1월 5일부터 서비스 이용약관이 일부 개정됩니다(유료로 크레딧을 충전한 이력이
+            없는 이용자가 웹사이트에서 쓸 수 있는 크레딧이 누적 5개에서 10개로 늘어나며, 12월
+            28일부터 먼저 그렇게 운영합니다. 1월 5일 이후 새로 가입하는 이용자의 무료 체험
+            크레딧은 15개에서 10개로 바뀌고, 그 전에 가입한 이용자는 15개 그대로입니다. 부정 이용
+            방지와 서비스 안정을 위한 일일·네트워크 단위 이용 제한은 적용될 수 있습니다) —{" "}
+            <a
+              href="/terms#web-free-limit-notice"
+              className="text-[var(--accent)] underline underline-offset-2 hover:opacity-80 transition-opacity"
+            >
+              개정 내용 보기
+            </a>
+          </p>
+          <p>
+            2027년 2월 1일부터 서비스 이용약관이 또 일부 개정됩니다(같은 이메일로 가입 무료 혜택을
+            반복해서 받는 것을 막기 위해, 탈퇴 후 1년 이내에 같은 이메일로 다시 가입하면 무료 체험
+            크레딧이 다시 제공되지 않음 · 웹사이트 무료 이용분 합산 · 프로모션 코드 사용 제한 · 일일
+            이용 제한 추가) —{" "}
+            <a
+              href="/terms#rejoin-limit-notice"
+              className="text-[var(--accent)] underline underline-offset-2 hover:opacity-80 transition-opacity"
+            >
+              개정 내용 보기
+            </a>
+          </p>
+        </div>
 
         {/* Conversion History */}
         <div className="bezel-card rounded-2xl overflow-hidden">
@@ -579,14 +617,21 @@ export default function DashboardPage() {
                     탈퇴하는 이용자가 있으므로 보존 기록을 이 줄에서도 알려야 한다.
                     근거: api/account/delete/route.ts — payments·user_consents 는
                     SET NULL + 이메일 스냅샷으로 남고 방침 제3조가 5년 보존을 고지한다.
-                    ⚠️ promo_redemptions 도 같은 방식으로 남지만 여기에 쓰지 말 것 —
-                    그 보존은 전자상거래법 5년이 아니라 중복 수령 방지 목적이고
-                    파기 잡이 없어 사실상 무기한이라, 근거·기간이 모두 어긋난다.
-                    고지하려면 방침 제3조에 보유 항목을 먼저 신설해야 한다. */}
+                    탈퇴 때 원장(0032 email_abuse_ledger)에 남는 값은 방침 제1·3조의
+                    '회원 탈퇴 시' 항목(1년)과 같은 문장으로 맞춘다 (2026-12-28 시행).
+                    promo_redemptions(프로모션 중복 방지: 이메일·IP)도 탈퇴 뒤 남는다.
+                    그 보존은 전자상거래법 5년이 아니라 중복 수령 방지 목적이라
+                    방침 제3조의 별도 항목(지급일로부터 1년)으로 고지하고 여기서도 따로 적는다.
+                    ⚠️ 그 1년 파기 배치는 아직 없다 — 첫 만료(2027-07) 전에 만들 것. */}
                 <p className="text-sm text-zinc-500">
                   계정과 이용 데이터가 삭제되며, 잔여 크레딧은 복구할 수
                   없습니다. 결제·동의 기록은 계정 연결이 해제된 상태로 가입
-                  이메일과 함께 전자상거래법에 따라 5년간 보존됩니다.
+                  이메일과 함께 전자상거래법에 따라 5년간 보존됩니다. 무료
+                  혜택 중복 방지를 위해 이메일을 되돌릴 수 없게 바꾼 값과 웹
+                  무료 이용 수·가입 크레딧 지급 여부는 계정과 분리해 1년간
+                  보관 후 파기됩니다(이 값에는 이메일 원문이 들어 있지
+                  않습니다). 프로모션 코드를 사용한 기록(이메일 주소·IP 주소)은
+                  계정 연결이 해제된 상태로 지급일로부터 1년간 보관됩니다.
                 </p>
               </div>
               <button
@@ -770,6 +815,15 @@ function DeleteAccountModal({
           <li>변환 이력 등 계정 정보가 모두 삭제됩니다.</li>
           <li>
             결제·동의 기록은 전자상거래법에 따라 5년간 보존 후 파기됩니다.
+          </li>
+          <li>
+            무료 혜택 중복 방지를 위해 이메일을 되돌릴 수 없게 바꾼 값과 웹
+            무료 이용 수·가입 크레딧 지급 여부는 계정과 분리해 1년간 보관 후
+            파기됩니다(이 값에는 이메일 원문이 들어 있지 않습니다).
+          </li>
+          <li>
+            프로모션 코드를 사용한 기록(이메일 주소·IP 주소)은 계정 연결이
+            해제된 상태로 지급일로부터 1년간 보관됩니다.
           </li>
         </ul>
         <label className="block text-sm text-zinc-600 mb-2">
@@ -995,11 +1049,13 @@ function StatusBadge({ status }: { status: string }) {
     completed: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
     started: "bg-amber-500/10 text-amber-600 border-amber-500/20",
     failed: "bg-red-500/10 text-red-600 border-red-500/20",
+    cancelling: "bg-amber-500/10 text-amber-600 border-amber-500/20",
   };
   const labels: Record<string, string> = {
     completed: "완료",
     started: "진행 중",
     failed: "실패",
+    cancelling: "정산 중",
   };
 
   return (

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SIGNUP_FREE_CREDITS, SIGNUP_FREE_VALIDITY_DAYS } from "@/lib/plans";
+import { SIGNUP_FREE_CREDITS, SIGNUP_FREE_VALIDITY_DAYS, perUnitRange } from "@/lib/plans";
 import { articleSeoMetadata } from "@/lib/articles";
 import TrackedLink from "@/components/TrackedLink";
 import ArticleShell from "@/components/article/ArticleShell";
@@ -20,7 +20,7 @@ import { EndBand, FaqList, LINK, Section, Step } from "@/components/article/Pros
 //    복사하면 '[ 정답 ]' 제목 줄(본문 글자)이 붙인 자리에 들어온다. A4판에 붙이면 줄이 다시 흐르고 어색한 줄 바꿈이 생길 수 있다.
 //  - 앱 동작: 결과는 24×33cm 2단 한글 문서, 번호는 박스 순서대로 1..N, 정답·해설은 문서 끝 미주.
 //    ✨ 자동 인식 차감 없음(잔액 1 이상), 사진 10장(JPG·PNG), PDF 가능.
-//  - 요금: lib/plans.ts — 문제 1개 1크레딧(약 140~199원), 그림 무료, 실패분 자동 반환, 가입 15크레딧·7일.
+//  - 요금: lib/plans.ts — 문제 1개 1크레딧(요금제별 문제당 단가는 perUnitRange()), 그림 무료, 실패분 자동 반환, 가입 10크레딧·7일.
 //    (비용 표는 강사 시선 11-13 '광고처럼 읽힘'으로 한 줄로 줄임)
 //  - 붙여 넣기 그림: 보기 박스·분수 문제(원 시험지 7번)를 실제 복사·붙여 넣기(PIDS=07 make_paste_demo.py b4c problems)
 //    — <보기> ㄹ 줄 '등비/수열이다' 같은 위치.
@@ -30,6 +30,7 @@ import { EndBand, FaqList, LINK, Section, Step } from "@/components/article/Pros
 
 const HREF = "/help/exam-paper-template";
 const LOC = "exam_tpl";
+const UNIT = perUnitRange();
 
 export const metadata: Metadata = {
   title: "수학 시험지 양식(한글 HWP) 다운로드 — 학원 로고 넣는 2단 시험지·답안지",
@@ -316,8 +317,8 @@ export default function ExamPaperTemplatePage() {
             &lt;보기&gt; 박스와 분수가 든 문제를 실제로 복사해 붙여 넣은 결과입니다.
           </p>
           <p className="text-[14px] text-zinc-500 mb-6 break-keep">
-            AI MathOCR은 시험지 사진·PDF의 문제를 편집 가능한 한글 수식 문서로 바꿔 주는 Windows 프로그램이고, PC에 정품 한/글(2014 이상
-            권장)이 있어야 합니다. 양식만 쓸 때는 한/글만 있으면 됩니다.
+            AI MathOCR은 시험지 사진·PDF의 문제를 편집 가능한 한글 수식 문서로 바꿔 줍니다. PC 프로그램은 Windows용이고 PC에 정품
+            한/글(2014 이상 권장)이 있어야 합니다. 양식만 쓸 때는 한/글만 있으면 됩니다.
           </p>
           <figure className="rounded-xl border border-zinc-200 overflow-hidden mb-10">
             <div className="grid sm:grid-cols-2">
@@ -391,7 +392,7 @@ export default function ExamPaperTemplatePage() {
           </p>
 
           <p className="prose-p mt-6">
-            <strong className="text-zinc-900">비용</strong> — 문제 1개 1크레딧(요금제에 따라 약 140~199원)이고, 문제 속 그림은 무료, 변환에
+            <strong className="text-zinc-900">비용</strong> — 문제 1개 1크레딧(요금제에 따라 약 {UNIT.min}~{UNIT.max}원)이고, 문제 속 그림은 무료, 변환에
             실패한 문제는 크레딧을 자동으로 돌려드립니다. 가입하면 {SIGNUP_FREE_CREDITS}크레딧({SIGNUP_FREE_VALIDITY_DAYS}일)을 드려 기출{" "}
             {SIGNUP_FREE_CREDITS}문제를 무료로 옮겨 볼 수 있습니다. 양식은 무료입니다.
           </p>
@@ -497,7 +498,7 @@ export default function ExamPaperTemplatePage() {
             시험지 만들기에서 시간이 드는 건 틀이 아니라 문제를 넣는 일입니다. 틀은 이 양식으로 끝내고, 문제는{" "}
             <strong>기출 사진에서 옮겨 오세요.</strong>
           </p>
-          <p className="mb-6 text-[13.5px] text-blue-200/80">AI MathOCR은 Windows 프로그램이고 PC에 정품 한/글이 있어야 합니다. 양식은 한/글만 있으면 됩니다.</p>
+          <p className="mb-6 text-[13.5px] text-blue-200/80">AI MathOCR PC 프로그램은 Windows용이고 PC에 정품 한/글이 있어야 합니다. 양식은 한/글만 있으면 됩니다.</p>
           <div className="rounded-xl bg-white text-zinc-900 p-5">
             <DownloadButtons location={`${LOC}_bottom`} />
           </div>

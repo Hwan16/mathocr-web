@@ -1,15 +1,15 @@
-// 만료 크레딧 자동 재지급 e2e (2026-07-22, 0022 + /api/cron/expiry-regrant)
-// 사용법: (0022 마이그레이션 적용 + dev 서버 실행 중에) node scripts/expiry_regrant_e2e.cjs
+// 만료 크레딧 자동 재지급 e2e (2026-07-22, 0022·0033 + /api/cron/expiry-regrant)
+// 사용법: (0022·0033 마이그레이션 적용 + dev 서버 실행 중에) node scripts/expiry_regrant_e2e.cjs
 //
 // 검증 내용:
 //  [dry-run 판정 매트릭스]
 //   1) 인증 + 만료 + 15크레딧 + 마케팅 동의 → grant=true, mail=true
-//   2) 인증 + 만료 + 15크레딧 + 비동의     → grant=true, mail=false (조용한 지급)
-//   3) 인증 + 만료 +  9크레딧             → 후보 자체에서 제외 (MIN_LOST=10)
+//   2) 인증 + 만료 +  7크레딧 + 비동의     → grant=true, mail=false (조용한 지급, 경계값)
+//   3) 인증 + 만료 +  6크레딧             → 후보 자체에서 제외 (MIN_LOST=7)
 //   4) 미인증 + 만료 + 20크레딧           → grant=false, skip=unconfirmed (fail-closed)
 //   4b) 40일 전 만료 + 15크레딧           → 후보 제외 (REGRANT_WINDOW_DAYS=30 시간창)
 //  [RPC 'system' 소스 (0022)]
-//   5) system 상환 성공 → 15크레딧, 만료일 ~7일 뒤, payments promo_ 기록
+//   5) system 상환 성공 → 10크레딧, 만료일 ~7일 뒤, payments promo_ 기록
 //   6) 같은 유저 재상환 → already_redeemed (계정당 평생 1회)
 //   7) 공개 경로(mypage)로 re_earlybird → inactive_code (비활성 코드 차단 유지)
 //   8) 엉뚱한 소스('hack') → invalid_source
@@ -94,15 +94,15 @@ async function makeUser({ tag, confirmed, credits, optIn, expiredDaysAgo = 2 }) 
       .maybeSingle();
     if (!promo) throw new Error("re_earlybird 코드 없음 — 0022 적용 필요");
     promoId = promo.id;
-    check("0. 코드 상태: 비활성 + max_uses 무제한 + 15크레딧·7일",
+    check("0. 코드 상태: 비활성 + max_uses 무제한 + 10크레딧·7일",
       promo.is_active === false && promo.max_uses === null &&
-      promo.credits === 15 && promo.validity_days === 7,
+      promo.credits === 10 && promo.validity_days === 7,
       JSON.stringify(promo));
 
     // ── 준비: 판정 매트릭스용 4계정 ──
     const A = await makeUser({ tag: "a", confirmed: true, credits: 15, optIn: true });
-    const B = await makeUser({ tag: "b", confirmed: true, credits: 15, optIn: false });
-    const C = await makeUser({ tag: "c", confirmed: true, credits: 9, optIn: true });
+    const B = await makeUser({ tag: "b", confirmed: true, credits: 7, optIn: false });
+    const C = await makeUser({ tag: "c", confirmed: true, credits: 6, optIn: true });
     const D = await makeUser({ tag: "d", confirmed: false, credits: 20, optIn: true });
     const E = await makeUser({ tag: "e", confirmed: true, credits: 15, optIn: true, expiredDaysAgo: 40 });
     users.push(A, B, C, D, E);
@@ -116,7 +116,7 @@ async function makeUser({ tag, confirmed, credits, optIn, expiredDaysAgo = 2 }) 
     check("1. 동의자: grant=true, mail=true", rA && rA.grant === true && rA.mail === true, JSON.stringify(rA));
     check("2. 비동의자: grant=true, mail=false (조용한 지급)",
       rB && rB.grant === true && rB.mail === false, JSON.stringify(rB));
-    check("3. 9크레딧: 후보 제외 (MIN_LOST=10)", rC === null, JSON.stringify(rC));
+    check("3. 6크레딧: 후보 제외 (MIN_LOST=7)", rC === null, JSON.stringify(rC));
     check("4. 미인증: grant=false, skip=unconfirmed",
       rD && rD.grant === false && rD.skip === "unconfirmed", JSON.stringify(rD));
     const rE = findRecipient(body, E.email);
@@ -126,17 +126,17 @@ async function makeUser({ tag, confirmed, credits, optIn, expiredDaysAgo = 2 }) 
     const { data: r5, error: e5 } = await admin.rpc("redeem_promo_code", {
       p_user_id: A.uid, p_code: "re_earlybird", p_source: "system",
     });
-    check("5. system 상환 성공", !e5 && r5?.success === true && r5?.credits_granted === 15,
+    check("5. system 상환 성공", !e5 && r5?.success === true && r5?.credits_granted === 10,
       e5?.message ?? JSON.stringify(r5));
     const { data: pA } = await admin
       .from("profiles").select("credits, expires_at").eq("id", A.uid).maybeSingle();
     const days = pA?.expires_at ? (new Date(pA.expires_at) - Date.now()) / 86400000 : -1;
-    check("5. 15크레딧 + 만료일 ~7일 뒤", pA?.credits === 15 && days > 6.9 && days < 7.1,
+    check("5. 10크레딧 + 만료일 ~7일 뒤", pA?.credits === 10 && days > 6.9 && days < 7.1,
       JSON.stringify({ ...pA, days }));
     const { data: pay } = await admin
       .from("payments").select("credits_added, pg_transaction_id").eq("user_id", A.uid)
       .like("pg_transaction_id", "promo_%");
-    check("5. payments promo_ 기록", (pay ?? []).some((x) => x.credits_added === 15),
+    check("5. payments promo_ 기록", (pay ?? []).some((x) => x.credits_added === 10),
       JSON.stringify(pay));
 
     // ── 6) 재상환 차단 ──

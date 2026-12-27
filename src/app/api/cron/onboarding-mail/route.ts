@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { unsubscribeToken } from "@/lib/unsubscribe";
 import { REPLY_TO } from "@/lib/mail";
+import { SITE_URL, buildReminderEmail, buildWelcomeEmail } from "@/lib/onboarding-mail";
+import { isWebEntryOpen } from "@/lib/web-entry";
+import { WEB_FREE_PROBLEM_LIMIT } from "@/lib/web-convert/limits";
 
 // 온보딩 메일 2통 (마케팅 백로그 §6-2) — vercel.json cron이 매시 30분에 호출한다.
 //
 // ① 환영 메일: 크레딧 지급(이메일 인증 후 첫 로그인) 직후 1회.
-//    "무료 크레딧 N개, M/D까지 — 지금 첫 시험지를 변환해 보세요" + 다운로드·시작 가이드.
+//    남은 크레딧·만료일 + 첫 변환 3단계. 문구는 lib/onboarding-mail.ts(웹 변환이 켜져 있으면 웹, 꺼져 있으면 프로그램 안내).
 //    매시 실행이므로 지급 후 최대 1시간 안에 나간다.
+//    두 메일 모두, 웹이 켜져 있어도 웹 무료 한도를 다 쓴 사람에게는 프로그램 안내를 보낸다(웹 버튼이 막힌 화면으로 이어지므로).
 // ② D+4 리마인드: 환영 메일로부터 4일이 지나도 변환 이력이 없는 사용자에게 1회.
 //    7일 유효기간을 압박이 아니라 행동 유도로 — 남은 3일 안에 첫 변환을 해보게.
 //
@@ -42,20 +46,10 @@ const WELCOME_LOOKBACK_DAYS = 7;
 const REMINDER_AFTER_DAYS = 4; // 환영 메일 후 4일 경과 시 리마인드
 const REMINDER_STALE_DAYS = 6; // 6일이 지났으면 리마인드도 보내지 않음 (만료 직전·직후의 뒷북 방지)
 const MAX_PER_KIND = 50; // 실행당 발송 상한 (Resend 일 한도 보호 — 시간당 실행이라 밀린 분은 다음 시간에)
-const SITE_URL = "https://mathocr.ai.kr";
 const FROM = "AI MathOCR <noreply@mathocr.ai.kr>";
 // 광고성 메일 발신자 표기 (정보통신망법 시행령 — 전송자 명칭·주소·전화번호)
 const BUSINESS_FOOTER =
   "환희에듀테크랩 · 대표 김기환 · 인천광역시 연수구 송도문화로84번길 24, 206동 201호 · 전화 010-4552-5994";
-
-function formatKst(iso: string): string {
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  }).format(new Date(iso));
-}
 
 function adFooterHtml(userId: string): string {
   // CRON_SECRET 인증을 통과한 뒤라 토큰은 항상 생성되지만, 만약을 대비해
@@ -71,89 +65,6 @@ function adFooterHtml(userId: string): string {
     ${BUSINESS_FOOTER}<br />
     문의: aimathocr.official@gmail.com · <a href="${SITE_URL}" style="color:#a1a1aa;">mathocr.ai.kr</a> · ${unsubscribeHtml}
   </p>`;
-}
-
-function headerHtml(): string {
-  return `
-  <p style="font-size:18px;font-weight:700;margin:0 0 4px;">
-    AI Math<span style="color:#7c3aed;">OCR</span>
-  </p>`;
-}
-
-// ① 환영 메일 — 지급 사실 + 만료일 + 첫 변환 3단계 + 다운로드 CTA
-function buildWelcomeEmail(userId: string, credits: number, expiresAtIso: string) {
-  const dateStr = formatKst(expiresAtIso);
-  const subject = `(광고) [AI MathOCR] 무료 크레딧 ${credits}개 지급 완료 — ${dateStr}까지 사용할 수 있어요`;
-  const html = `
-<div style="max-width:520px;margin:0 auto;padding:32px 24px;font-family:'Malgun Gothic',Pretendard,Apple SD Gothic Neo,sans-serif;color:#18181b;line-height:1.7;">
-${headerHtml()}
-  <h1 style="font-size:20px;margin:20px 0 12px;">무료 크레딧이 들어왔어요 🎉</h1>
-  <p style="margin:0 0 16px;">안녕하세요, AI MathOCR입니다.<br />가입해 주셔서 감사합니다.</p>
-  <div style="background:#f5f3ff;border-radius:12px;padding:16px 20px;margin:0 0 16px;">
-    <p style="margin:0;font-size:15px;">
-      무료 크레딧 <strong>${credits}개</strong>(1크레딧 = 문제 1개)가 지급되었고,<br />
-      <strong style="color:#7c3aed;">${dateStr}</strong>까지 사용하실 수 있습니다.
-    </p>
-  </div>
-  <p style="margin:0 0 16px;">
-    사용 기간이 길지 않으니, 갖고 계신 시험지 한 세트로 지금 바로
-    시작해 보세요. <strong>처음이어도 2분이면 충분합니다.</strong>
-  </p>
-  <div style="border:1px solid #e4e4e7;border-radius:12px;padding:16px 20px;margin:0 0 20px;">
-    <p style="margin:0 0 8px;font-weight:700;">첫 변환, 이렇게 하면 됩니다</p>
-    <p style="margin:0;font-size:14px;color:#3f3f46;">
-      1️⃣ 아래 버튼으로 프로그램을 설치하고 로그인<br />
-      2️⃣ 시험지 PDF나 사진을 올리고, [✨ 자동 인식]으로 문제 영역 지정<br />
-      3️⃣ [변환하기] — 수식까지 편집 가능한 한글(HWP) 파일 완성
-    </p>
-  </div>
-  <a href="${SITE_URL}/#download"
-     style="display:block;text-align:center;background:#7c3aed;color:#ffffff;text-decoration:none;border-radius:10px;padding:14px 0;font-size:15px;font-weight:700;">
-    프로그램 다운로드
-  </a>
-  <p style="margin:12px 0 0;text-align:center;font-size:13px;">
-    <a href="${SITE_URL}/#guide" style="color:#7c3aed;">📺 2분 사용법 영상 보기</a>
-  </p>
-${adFooterHtml(userId)}
-</div>`;
-  return { subject, html };
-}
-
-// ② D+4 리마인드 — 아직 변환 이력이 없는 사용자에게, 남은 기간 안내 + 재시도 유도
-function buildReminderEmail(userId: string, credits: number, expiresAtIso: string) {
-  const dateStr = formatKst(expiresAtIso);
-  const daysLeft = Math.max(
-    1,
-    Math.ceil((new Date(expiresAtIso).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
-  );
-  const subject = `(광고) [AI MathOCR] 무료 크레딧 ${credits}개가 아직 그대로예요 — ${dateStr}에 사라집니다`;
-  const html = `
-<div style="max-width:520px;margin:0 auto;padding:32px 24px;font-family:'Malgun Gothic',Pretendard,Apple SD Gothic Neo,sans-serif;color:#18181b;line-height:1.7;">
-${headerHtml()}
-  <h1 style="font-size:20px;margin:20px 0 12px;">무료 크레딧, 아직 사용 전이시네요</h1>
-  <p style="margin:0 0 16px;">안녕하세요, AI MathOCR입니다.</p>
-  <div style="background:#f5f3ff;border-radius:12px;padding:16px 20px;margin:0 0 16px;">
-    <p style="margin:0;font-size:15px;">
-      무료 크레딧 <strong>${credits}개</strong>가 남아 있고,
-      <strong style="color:#7c3aed;">${dateStr}</strong>(약 ${daysLeft}일 뒤)에 만료됩니다.<br />
-      만료된 크레딧은 복구되지 않습니다.
-    </p>
-  </div>
-  <p style="margin:0 0 16px;">
-    시험지 한 장만 변환해 보셔도 이 프로그램이 시간을 얼마나 아껴 주는지
-    바로 아실 수 있어요. <strong>처음이어도 2분이면 충분합니다</strong> —
-    사용법 영상을 보며 그대로 따라 해 보세요.
-  </p>
-  <a href="${SITE_URL}/#download"
-     style="display:block;text-align:center;background:#7c3aed;color:#ffffff;text-decoration:none;border-radius:10px;padding:14px 0;font-size:15px;font-weight:700;">
-    프로그램 다운로드
-  </a>
-  <p style="margin:12px 0 0;text-align:center;font-size:13px;">
-    <a href="${SITE_URL}/#guide" style="color:#7c3aed;">📺 2분 사용법 영상 보기</a>
-  </p>
-${adFooterHtml(userId)}
-</div>`;
-  return { subject, html };
 }
 
 type ProfileRow = {
@@ -191,11 +102,13 @@ export async function GET(req: NextRequest) {
       "signup_credits_granted_at",
       new Date(Date.now() - WELCOME_LOOKBACK_DAYS * dayMs).toISOString()
     )
+    // 지급을 거절한 계정(0032, 이미 받은 적 있는 이메일)은 granted_at 이 찍혀도 받은 게 없다
+    .is("signup_credits_denied_at", null)
     .limit(MAX_PER_KIND);
 
   if (welcomeError) {
-    // 0018/0027 미적용(컬럼 부재)이면 발송 없이 종료 — fail-closed
-    const migrationPending = /onboarding_|signup_credits_granted_at/.test(welcomeError.message);
+    // 0018/0027/0032 미적용(컬럼 부재)이면 발송 없이 종료 — fail-closed
+    const migrationPending = /onboarding_|signup_credits_(granted|denied)_at/.test(welcomeError.message);
     console.warn("[onboarding-mail] welcome query failed", {
       error: welcomeError.message,
       migrationPending,
@@ -218,6 +131,7 @@ export async function GET(req: NextRequest) {
     .lte("onboarding_welcome_sent_at", new Date(Date.now() - REMINDER_AFTER_DAYS * dayMs).toISOString())
     .gt("onboarding_welcome_sent_at", new Date(Date.now() - REMINDER_STALE_DAYS * dayMs).toISOString())
     .gt("credits", 0)
+    .is("signup_credits_denied_at", null)
     .limit(MAX_PER_KIND);
 
   if (reminderError) {
@@ -288,9 +202,13 @@ export async function GET(req: NextRequest) {
       )
     : [];
 
+  // 이번 실행의 안내 문구를 정한다 — 상태를 못 읽으면 false(프로그램 설치 안내)
+  const webOpen = await isWebEntryOpen();
+
   if (dryRun) {
     return NextResponse.json({
       dryRun: true,
+      webOpen,
       resendKeyConfigured: !!process.env.RESEND_API_KEY,
       welcome: {
         count: welcomeTargets.length,
@@ -333,6 +251,33 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  // 웹 안내를 받을 사람 = 웹이 켜져 있고 웹 무료 이용이 남은 사람. web_free_used(0031)는 후보 조회에 넣지 않고 따로 읽는다 —
+  // 못 읽어도 발송은 계속하고, 그때는 누구에게나 맞는 프로그램 안내를 보낸다. 발송 대상은 바꾸지 않는다.
+  const webGuideIds = new Set<string>();
+  const targetIds = [...welcomeTargets, ...reminderTargets].map((p) => p.id);
+  if (webOpen && targetIds.length > 0) {
+    try {
+      const { data: usedRows, error: usedError } = await supabase
+        .from("profiles")
+        .select("id, web_free_used")
+        .in("id", targetIds);
+      if (usedError) {
+        console.warn("[onboarding-mail] web_free_used lookup failed — sending program guide", {
+          error: usedError.message,
+        });
+      }
+      for (const row of usedRows ?? []) {
+        if (typeof row.web_free_used === "number" && row.web_free_used < WEB_FREE_PROBLEM_LIMIT) {
+          webGuideIds.add(row.id);
+        }
+      }
+    } catch (lookupError) {
+      console.warn("[onboarding-mail] web_free_used lookup threw — sending program guide", {
+        error: lookupError instanceof Error ? lookupError.message : String(lookupError),
+      });
+    }
+  }
+
   async function sendAndMark(
     targets: (ProfileRow & { email: string; expires_at: string })[],
     kind: "welcome" | "reminder"
@@ -340,10 +285,13 @@ export async function GET(req: NextRequest) {
     let sent = 0;
     const failed: string[] = [];
     for (const p of targets) {
-      const { subject, html } =
-        kind === "welcome"
-          ? buildWelcomeEmail(p.id, p.credits, p.expires_at)
-          : buildReminderEmail(p.id, p.credits, p.expires_at);
+      const input = {
+        credits: p.credits,
+        expiresAtIso: p.expires_at,
+        webOpen: webGuideIds.has(p.id),
+        footerHtml: adFooterHtml(p.id),
+      };
+      const { subject, html } = kind === "welcome" ? buildWelcomeEmail(input) : buildReminderEmail(input);
       try {
         const resp = await fetch("https://api.resend.com/emails", {
           method: "POST",

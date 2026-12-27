@@ -21,6 +21,7 @@ const ACTIVE_CONVERSION_WINDOW_MS = 60 * 60 * 1000;
  * OCR 호출 시점의 잔액이 정확히 0이다. 이 정상 경로를 막지 않기 위해,
  * 잔액이 0 이하라도 최근 60분 내 시작된(started) 변환이 있으면 통과시킨다 —
  * started 변환은 이미 크레딧을 지불한 상태라 무임 호출이 아니다.
+ * 이 통행증은 앱 변환(source='app')만이다 — 웹 변환의 AI 호출은 /api/web-convert 가 칸 단위로 묶는다.
  */
 export async function ensureUsableCredits(userId: string): Promise<CreditCheck> {
   const admin = createAdminClient();
@@ -44,6 +45,7 @@ export async function ensureUsableCredits(userId: string): Promise<CreditCheck> 
       .from("conversions")
       .select("id")
       .eq("user_id", userId)
+      .eq("source", "app") // 웹 변환(0031)은 앱 AI 통로의 통행증이 아니다
       .eq("status", "started")
       .gte("created_at", since)
       .limit(1);

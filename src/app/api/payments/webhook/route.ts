@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseOrderId } from "@/lib/payments";
+import { isKnownPlanPrice } from "@/lib/plans";
 
 // 토스페이먼츠 웹훅 (PAYMENT_STATUS_CHANGED) — 승인 API의 안전망.
 //
@@ -77,10 +78,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ignored: true });
   }
 
-  if (payment.totalAmount !== parsed.plan.price) {
+  // 이미 승인된 결제다 — 그 플랜의 알려진 가격(원래 가격·기념가)이면 낸 금액으로 지급한다(D-072).
+  const paidAmount = payment.totalAmount;
+  if (typeof paidAmount !== "number" || !isKnownPlanPrice(parsed.plan.id, paidAmount)) {
     // 금액 불일치 — 지급하지 않고 기록만 (재전송 받아도 결과 동일하므로 200)
     console.error(
-      `[payments/webhook] 금액 불일치: order=${payment.orderId} paid=${payment.totalAmount} expected=${parsed.plan.price}`
+      `[payments/webhook] 금액 불일치: order=${payment.orderId} paid=${paidAmount} plan=${parsed.plan.id}`
     );
     return NextResponse.json({ ignored: true });
   }
@@ -90,7 +93,7 @@ export async function POST(request: NextRequest) {
     p_user_id: parsed.userId,
     p_credits: parsed.plan.credits,
     p_validity_days: parsed.plan.validityDays,
-    p_amount: parsed.plan.price,
+    p_amount: paidAmount,
     p_transaction_id: paymentKey,
   });
 

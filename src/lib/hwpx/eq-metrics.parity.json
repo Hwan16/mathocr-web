@@ -1,0 +1,4505 @@
+{
+"note": "수식 크기 계산기 시험 표본 — truth=한/글이 잰 값, calc=src/hwp_eq_metrics.py 출력. tools/eq_metrics/export_samples.py로 만든다.",
+"samples": [
+{
+"font": "HancomEQN",
+"script": "4 sqrt{3}",
+"truth": [
+1895,
+1125,
+88
+],
+"calc": [
+1895,
+1123,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {A} it (5,`3 sqrt{3})",
+"truth": [
+4490,
+1137,
+87
+],
+"calc": [
+4490,
+1131,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "sin theta_{1}: sin theta_{2}=sqrt{3}: sqrt{2}",
+"truth": [
+9895,
+1327,
+75
+],
+"calc": [
+9895,
+1325,
+75
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {A}_{it n} it left(sqrt{n}, ~n right)",
+"truth": [
+4940,
+1329,
+75
+],
+"calc": [
+4940,
+1340,
+74
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "a+k+-sqrt{a^{2}-2k}",
+"truth": [
+7220,
+1313,
+90
+],
+"calc": [
+7220,
+1311,
+90
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "left(p times q times r right)^{2}=left(-4 sqrt{3} right)^{2}=48",
+"truth": [
+12465,
+1292,
+90
+],
+"calc": [
+12465,
+1290,
+90
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {BE} it }=sqrt{25-k^{2}}",
+"truth": [
+6540,
+1325,
+89
+],
+"calc": [
+6540,
+1319,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "f left(root {3} of {k} right)=5",
+"truth": [
+4280,
+1125,
+88
+],
+"calc": [
+4280,
+1123,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {AD} it }=overline{rm {BC} it }=13 sqrt{2}",
+"truth": [
+7700,
+1195,
+88
+],
+"calc": [
+7700,
+1195,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {B} it (2,`0)",
+"truth": [
+3115,
+1000,
+86
+],
+"calc": [
+3115,
+1000,
+86
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "a(a>1)",
+"truth": [
+3785,
+975,
+86
+],
+"calc": [
+3785,
+975,
+86
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{1} over {a}>{1} over {2}",
+"truth": [
+3160,
+2250,
+66
+],
+"calc": [
+3160,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "=-{10} over {3}cos t+{2 sqrt{5}} over {3}sin t-{10} over {3}",
+"truth": [
+13095,
+2400,
+68
+],
+"calc": [
+13095,
+2398,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "cos angle rm {AQB} it =-{sqrt{6}} over {9}",
+"truth": [
+8535,
+2398,
+68
+],
+"calc": [
+8535,
+2398,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "sin left(theta_{1}+theta_{2} right)={2} over {{6 sqrt{3}} over {5}}={5} over {3 sqrt{3}}={5 sqrt{3}} over {9}",
+"truth": [
+15855,
+3825,
+43
+],
+"calc": [
+15855,
+3821,
+43
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{overline{rm {AB} it }} over {sin left(theta_{1}+theta_{2} right)}=2 times{3 sqrt{3}} over {5}",
+"truth": [
+10625,
+2672,
+64
+],
+"calc": [
+10625,
+2672,
+64
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {QB} it }={sin theta_{1}} over {sin theta_{2}}times overline{rm {QA} it }={sqrt{3}} over {sqrt{2}}times overline{rm {QA} it }",
+"truth": [
+13585,
+2654,
+64
+],
+"calc": [
+13585,
+2654,
+64
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "-{2 e^{2 sqrt{3}}} over {3}",
+"truth": [
+3831,
+2540,
+70
+],
+"calc": [
+3831,
+2542,
+70
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "TRIANGLE rm {ACB} it = {1} over {2} times 3 sqrt{2}p times 2p = 3 sqrt{2}p^{2}",
+"truth": [
+14940,
+2250,
+66
+],
+"calc": [
+14940,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "S_{n}={1} over {2}times sqrt{n}times n={1} over {2}`n^{{3} over {2}}",
+"truth": [
+11095,
+2679,
+72
+],
+"calc": [
+11095,
+2688,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "y_{rm {B} it}=y_{rm {D} it}={5 times 3^{2}} over {8 sqrt{15}}={3 sqrt{15}} over {8}",
+"truth": [
+11755,
+2588,
+65
+],
+"calc": [
+11755,
+2586,
+65
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "cos left(theta_{1}+theta_{2} right)=sqrt{1-left({5 sqrt{3}} over {9} right)^{2}}={sqrt{6}} over {9}",
+"truth": [
+15150,
+2717,
+72
+],
+"calc": [
+15150,
+2713,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{1} over {4}int _{f(1)}^{f(3)} g(x)`dx+int _{f(0)}^{f(2)} {2^{4g(x)}g`'(x)} over {x}`dx={q} over {p}sqrt{2}",
+"truth": [
+20689,
+2675,
+63
+],
+"calc": [
+20689,
+2671,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "sum _{k=1}^{n} {f left(root {3} of {k} right)} over {5 f(k)}",
+"truth": [
+4850,
+2700,
+63
+],
+"calc": [
+4850,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "p^{2}=6^{2}-left({3 sqrt{15}} over {2} right)^{2}={9} over {4}, ~~ q^{2}=r^{2}",
+"truth": [
+15060,
+2567,
+70
+],
+"calc": [
+15060,
+2565,
+70
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "sin angle rm {ACB} it = sqrt{1-left({3} over {5} right)^{2}} = {4} over {5}",
+"truth": [
+12370,
+2567,
+70
+],
+"calc": [
+12370,
+2565,
+70
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {AD} it }^{2}=(p-r)^{2}+left({9 sqrt{15}} over {8} right)^{2}=36",
+"truth": [
+13960,
+2567,
+70
+],
+"calc": [
+13960,
+2565,
+70
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {QA} it }^{2}={24} over {19}, ~~ overline{rm {QA} it }=sqrt{{24} over {19}}={2 sqrt{114}} over {19}",
+"truth": [
+15600,
+2400,
+68
+],
+"calc": [
+15600,
+2398,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "tan {7} over {6}pi = tan left(pi + {pi} over {6} right) = tan {pi} over {6} = {1} over {sqrt{3}}",
+"truth": [
+15965,
+2398,
+62
+],
+"calc": [
+15965,
+2398,
+62
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {C} it left({80} over {3}, ~8 sqrt{3} right)",
+"truth": [
+5740,
+2250,
+66
+],
+"calc": [
+5740,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "vec{rm {DX} it }cdot vec{rm {BC} it }=(cos t, ~sin t-sqrt{5})cdot left(-{10} over {3}, ~{2 sqrt{5}} over {3} right)",
+"truth": [
+20570,
+2400,
+68
+],
+"calc": [
+20570,
+2398,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{overline{rm {PF} it }} over {overline{rm {QF} it }}={1} over {2}, ~~ {overline{rm {PF} it }} over {overline{rm {FF} it `'}}={sqrt{6}} over {16}",
+"truth": [
+10745,
+2690,
+64
+],
+"calc": [
+10745,
+2690,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "90 DEG+{1} over {2}angle rm {C} it =120 DEG",
+"truth": [
+9165,
+2250,
+66
+],
+"calc": [
+9165,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "S_{25}-S_{1}={125} over {2}-{1} over {2}=62",
+"truth": [
+10975,
+2250,
+66
+],
+"calc": [
+10975,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{}_{3}rm {C}_{1} it ={3!} over {1!`2!}=3",
+"truth": [
+6295,
+2275,
+65
+],
+"calc": [
+6295,
+2275,
+65
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{1} over {a_{n}b_{n}} = {1} over {b_{n}-a_{n}}left({1} over {a_{n}}-{1} over {b_{n}} right)",
+"truth": [
+11540,
+2452,
+61
+],
+"calc": [
+11540,
+2452,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "a_{n+1}={4} over {5}left(a_{n+1}-a_{n} right)+rm \"(가)\" it",
+"truth": [
+12377,
+2250,
+66
+],
+"calc": [
+12377,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{overline{rm {QB} it }} over {sin theta_{1}}={overline{rm {QA} it }} over {sin theta_{2}}",
+"truth": [
+6535,
+2672,
+64
+],
+"calc": [
+6535,
+2672,
+64
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "lim _{t rightarrow 1} {9f`'(t)-4g`'(t)} over {t-1}",
+"truth": [
+8885,
+2425,
+62
+],
+"calc": [
+8885,
+2425,
+62
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "a_{n+1}=cases{{1} over {2} a_{n} & left(a_{n} rm \"이 짝수인 경우\" it right) # 2 a_{n}+12 & left(a_{n} rm \"이 홀수인 경우\" it right)}",
+"truth": [
+16196,
+3590,
+60
+],
+"calc": [
+16196,
+3595,
+60
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "sec ^{2}beta cdot{d beta} over {d alpha}={25-10 cos alpha} over {(5 cos alpha-2)^{2}}",
+"truth": [
+12210,
+2438,
+61
+],
+"calc": [
+12210,
+2438,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {P} it (A^{C})=1-rm {P} it (A)=1-{17} over {24}={7} over {24}",
+"truth": [
+15005,
+2250,
+66
+],
+"calc": [
+15005,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{x_{1}^{2}} over {a^{2}}-{t^{2}} over {b^{2}}=1",
+"truth": [
+5325,
+2828,
+66
+],
+"calc": [
+5325,
+2828,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "a_{1}times a_{6}=a cdot ar^{5}=a^{2}r^{5}=9 times left({1} over {3} right)^{5}={9} over {243}={1} over {27}",
+"truth": [
+21395,
+2417,
+68
+],
+"calc": [
+21395,
+2417,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{}_{4}rm {C}_{it r} it left(2x^{3} right)^{4-r}left({1} over {x^{2}} right)^{r} = {}_{4}rm {C}_{it r} it cdot 2^{4-r} cdot x^{12-5r}",
+"truth": [
+17648,
+2605,
+64
+],
+"calc": [
+17648,
+2605,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "int _{f(0)}^{f(2)} {2^{4g(x)}g`'(x)} over {x}`dx={1} over {4}int _{0}^{2} f(t+1)`dt",
+"truth": [
+17446,
+2675,
+63
+],
+"calc": [
+17446,
+2671,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "sum _{k=1}^{10}k^{2}times rm {P} it (S=k)={1} over {3^{5}}sum _{k=1}^{10}k^{2}c_{k}",
+"truth": [
+13560,
+2700,
+63
+],
+"calc": [
+13560,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "int _{1}^{2}left(-{3} over {2}x+{5} over {2} right)dx=left[-{3} over {4}x^{2}+{5} over {2}x right]_{1}^{2}={1} over {4}",
+"truth": [
+18940,
+2642,
+63
+],
+"calc": [
+18940,
+2643,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "sum _{k=1}^{10}left(k^{2} times rm {P} it left(overline{X}={k} over {5} right) right)=a",
+"truth": [
+10345,
+2700,
+63
+],
+"calc": [
+10345,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "-left lbrace{M(M+1)} over {2} right rbrace^{2}+{M(M+1)(2M+1)} over {30}",
+"truth": [
+17595,
+2417,
+68
+],
+"calc": [
+17595,
+2417,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "p^{2}-4q-left({3} over {2} right)^{2}=0 ~~ rm \"즉\" it ~~ p^{2}-4q={9} over {4}",
+"truth": [
+16515,
+2417,
+68
+],
+"calc": [
+16515,
+2417,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {CG} it }^{2}=4^{2}+g^{2}=16+{16} over {7}={128} over {7}",
+"truth": [
+13980,
+2250,
+66
+],
+"calc": [
+13980,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "left(cos (b pi x)-{1} over {2} right)left(a cos (b pi x)+{a+2} over {2} right)=0",
+"truth": [
+17680,
+2250,
+66
+],
+"calc": [
+17680,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {B} it left({alpha} over {b pi}, ~0 right)",
+"truth": [
+4445,
+2250,
+66
+],
+"calc": [
+4445,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {AH} it }=left|overline{rm {CA} it }-overline{rm {CH} it } right|=left|(z+2)-{z+5} over {2} right|={|z-1|} over {2}",
+"truth": [
+20750,
+2250,
+66
+],
+"calc": [
+20750,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "0.dot{0}dot{2} = {02} over {99} = {2} over {99}",
+"truth": [
+7045,
+2250,
+66
+],
+"calc": [
+7045,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {CH} it }=overline{rm {BC} it }cos 60 DEG={z+5} over {2}, ~~ overline{rm {BH} it }=overline{rm {BC} it }sin 60 DEG",
+"truth": [
+20210,
+2250,
+66
+],
+"calc": [
+20210,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "f(x)=cases{(x+2)(x-a) & (x<0) # -{49} over {16}x(x-b) & (x geq 0)}",
+"truth": [
+13635,
+3375,
+61
+],
+"calc": [
+13635,
+3375,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "f(x)=cases{5 & (x rm \"가 자연수가 아닌 경우\" it ) # {1} over {x} & (x rm \"가 자연수인 경우\" it )}",
+"truth": [
+16335,
+3400,
+61
+],
+"calc": [
+16335,
+3400,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "B = {1} over {2}left( matrix{2 & 0 # 6 & 4} right) = left( matrix{1 & 0 # 3 & 2} right)",
+"truth": [
+8055,
+2250,
+66
+],
+"calc": [
+8055,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "log _{9} a+log _{3} b=2, ~~ log _{3} a=8 log _{9} b",
+"truth": [
+15165,
+1190,
+72
+],
+"calc": [
+15165,
+1195,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{}_{9}rm {H}_{it 4-m} it = {}_{12-m}rm {C}_{8} it",
+"truth": [
+7202,
+1192,
+72
+],
+"calc": [
+7202,
+1209,
+71
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "a_{2n} = a_{n}+1, # a_{4n+3} = a_{4n+1} = a_{n}+4",
+"truth": [
+10377,
+2454,
+35
+],
+"calc": [
+10377,
+2454,
+34
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "t_{1}=2 left(t_{2}+t_{3} right)",
+"truth": [
+6025,
+1177,
+72
+],
+"calc": [
+6025,
+1177,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "angle rm {AQB} it =pi-left(theta_{1}+theta_{2} right)",
+"truth": [
+9830,
+1190,
+72
+],
+"calc": [
+9830,
+1195,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {AB} it }=left|log _{2}t-log _{2}(t-a) right|, ~~ overline{rm {BC} it }=(t+a)-t=a",
+"truth": [
+21780,
+1385,
+76
+],
+"calc": [
+21780,
+1390,
+76
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {AB} it }=2 log _{2}k-(-log _{2}k)=3 log _{2}k",
+"truth": [
+14875,
+1385,
+76
+],
+"calc": [
+14875,
+1390,
+76
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "lim _{x rightarrow -1+} f(x) + lim _{x rightarrow 2-} f(x) = 3 + (-1) = 2",
+"truth": [
+17582,
+1875,
+51
+],
+"calc": [
+17582,
+1875,
+51
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "a_{n+1}=cases{a_{n}+k & left(a_{n} leq 0 right) # a_{n}-2 & left(a_{n}>0 right)}",
+"truth": [
+10681,
+2504,
+64
+],
+"calc": [
+10681,
+2504,
+64
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "x^{2}+ax-6 leq 0",
+"truth": [
+6890,
+1163,
+89
+],
+"calc": [
+6890,
+1163,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "0^{rm \"이상\" it}",
+"truth": [
+2025,
+1168,
+89
+],
+"calc": [
+2025,
+1181,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "v_{1}(t)=t^{2}-t, ~~ v_{2}(t)=t",
+"truth": [
+10765,
+1365,
+76
+],
+"calc": [
+10765,
+1365,
+75
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "{}_{4}rm {C}_{2} it cdot 2^{2} = 6 cdot 4 = 24",
+"truth": [
+9105,
+1365,
+76
+],
+"calc": [
+9105,
+1365,
+75
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "2a_{1}left(a_{1}+a_{3} right)=2a^{2}left(1+r^{2} right)=20",
+"truth": [
+12890,
+1365,
+76
+],
+"calc": [
+12890,
+1365,
+75
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "3 sum _{k=1}^{15}a_{k}+30=60",
+"truth": [
+7565,
+2700,
+63
+],
+"calc": [
+7565,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "sum _{k=1}^{5}left(2a_{k}+b_{k} right)-sum _{k=1}^{5}left(a_{k}+b_{k} right)=19-10",
+"truth": [
+16270,
+2700,
+63
+],
+"calc": [
+16270,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "a_{ij}=cases{i-(-1)^{j} & (i=j) # i & (i ≠ j)}",
+"truth": [
+10175,
+2288,
+66
+],
+"calc": [
+10175,
+2288,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "b_{n}=cases{a_{n}-a_{1} & left(left|a_{n} right| geq 10 right) # left(a_{n} right)^{2} & left(left|a_{n} right|<10 right)}",
+"truth": [
+11085,
+2692,
+64
+],
+"calc": [
+11085,
+2692,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "left|-4a^{2}-8a-2 right| = 2",
+"truth": [
+8845,
+1163,
+89
+],
+"calc": [
+8845,
+1163,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {P} it left(A^{C} right)",
+"truth": [
+2850,
+1175,
+88
+],
+"calc": [
+2850,
+1171,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "vec{b}cdot vec{c}=(vec{a}+vec{c})cdot vec{c}=vec{a}cdot vec{c}+|vec{c}|^{2}=-28+36=8",
+"truth": [
+20380,
+1170,
+89
+],
+"calc": [
+20380,
+1170,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {CD} it }^{2} = (3 cos theta - 3)^{2} + (3 sin theta)^{2} = 18 - 18 cos theta",
+"truth": [
+19640,
+1370,
+90
+],
+"calc": [
+19640,
+1366,
+90
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "f(x) = int (6x^{2}+5)`dx = 2x^{3}+5x+C",
+"truth": [
+16595,
+1911,
+66
+],
+"calc": [
+16595,
+1911,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "f(x)=int left(6x^{2}-2x right)dx=2x^{3}-x^{2}+C",
+"truth": [
+16910,
+1911,
+66
+],
+"calc": [
+16910,
+1911,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "f(x)=cases{7x+a & (x leq 2) # x^{2}+ax & (x>2)}",
+"truth": [
+10740,
+2288,
+66
+],
+"calc": [
+10740,
+2288,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "AB=left( matrix{-1 & a # 2 & b} right)left( matrix{1 & -3 # 2 & -b} right)=left( matrix{2a-1 & 3-ab # 2b+2 & -b^{2}-6} right)",
+"truth": [
+16895,
+2288,
+66
+],
+"calc": [
+16895,
+2288,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "8=8 left|f`'(3) right|",
+"truth": [
+5785,
+1000,
+86
+],
+"calc": [
+5785,
+1000,
+86
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "(rm \"우미분계수\" it )-(rm \"좌미분계수\" it )=-8 left|f`'(beta) right|",
+"truth": [
+19195,
+1000,
+86
+],
+"calc": [
+19195,
+1000,
+86
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {Q} it left(overline{rm {AP} it }<overline{rm {AQ} it } right)",
+"truth": [
+5895,
+1195,
+88
+],
+"calc": [
+5895,
+1195,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "2 vec{a}+vec{b}=2(k, 2)+(k, 3)=(3k, 7)",
+"truth": [
+13900,
+1170,
+89
+],
+"calc": [
+13900,
+1170,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {AB} it }=13",
+"truth": [
+3765,
+1195,
+88
+],
+"calc": [
+3765,
+1195,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "f(n) = cases{10000 & (n leq 50) # 10000+150(n-50) & (n geq 51)}",
+"truth": [
+16950,
+2100,
+67
+],
+"calc": [
+16950,
+2100,
+67
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "N(c)=cases{0 & (c>4) # 1 & (c leq 0 ~rm \"또는\" it ~ c=4) # 2 & (0<c<4)}",
+"truth": [
+13245,
+3250,
+61
+],
+"calc": [
+13245,
+3250,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "= left( matrix{2 & 0 # 6 & 4} right)",
+"truth": [
+3035,
+2100,
+67
+],
+"calc": [
+3035,
+2100,
+67
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "n-sqrt{401}>0",
+"truth": [
+5760,
+1125,
+88
+],
+"calc": [
+5760,
+1123,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "rm {D} it (-1, +- 2 sqrt{2}, 3)",
+"truth": [
+7115,
+1137,
+87
+],
+"calc": [
+7115,
+1131,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "k+3=sqrt{9k^{2}+9}",
+"truth": [
+7360,
+1313,
+90
+],
+"calc": [
+7360,
+1311,
+90
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "root {3} of {7^{6}} = root {3} of {left(7^{2} right)^{3}} = 7^{2} = 49",
+"truth": [
+9970,
+1480,
+91
+],
+"calc": [
+9970,
+1478,
+91
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "overline{rm {AE} it }=sqrt{overline{rm {BE} it }^{2}-overline{rm {AB} it }^{2}}=sqrt{2^{2}-1^{2}}=sqrt{3}",
+"truth": [
+15810,
+1520,
+91
+],
+"calc": [
+15810,
+1514,
+91
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "left(sqrt{n}, ~0 right)",
+"truth": [
+3590,
+1137,
+87
+],
+"calc": [
+3590,
+1131,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HancomEQN",
+"script": "f(x)= left lbrace cases{x^{2} & x=1 # {a} over {b} & x GEQ 0 # {a} over {b} & x GEQ 0 # 2x-3 & x GEQ 0} right .",
+"truth": [
+11182,
+7088,
+55
+],
+"calc": [
+11182,
+7088,
+55
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "eqalign{a+b & = 0 # a+b & =c # {1} over {2} & =d+1}",
+"truth": [
+5545,
+4450,
+20
+],
+"calc": [
+5545,
+4500,
+19
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "root {2} of {alpha}",
+"truth": [
+1445,
+1123,
+88
+],
+"calc": [
+1445,
+1123,
+88
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "pile{{1} over {2} # bc # x^{2}}",
+"truth": [
+1025,
+4688,
+58
+],
+"calc": [
+1025,
+4688,
+58
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "[2]",
+"truth": [
+1195,
+975,
+86
+],
+"calc": [
+1195,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "sqrt{f(x)}",
+"truth": [
+2935,
+1123,
+88
+],
+"calc": [
+2935,
+1123,
+88
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "it {f} it +1",
+"truth": [
+2090,
+1000,
+86
+],
+"calc": [
+2090,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "a~~a",
+"truth": [
+2050,
+1000,
+86
+],
+"calc": [
+2050,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "rm \"(가)\" it a",
+"truth": [
+2395,
+1000,
+86
+],
+"calc": [
+2395,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{sqrt{x}} over {a_{n}}",
+"truth": [
+1945,
+2600,
+63
+],
+"calc": [
+1945,
+2600,
+63
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{x^{2}} over {sqrt{x}_{1}}",
+"truth": [
+2320,
+2781,
+60
+],
+"calc": [
+2320,
+2788,
+60
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{-a} over {{x} over {-a}}",
+"truth": [
+2490,
+3525,
+42
+],
+"calc": [
+2490,
+3525,
+42
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{ }",
+"truth": [
+500,
+1000,
+86
+],
+"calc": [
+500,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "A_{f(x)}",
+"truth": [
+2348,
+1177,
+72
+],
+"calc": [
+2348,
+1177,
+72
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "x^{2} # A",
+"truth": [
+975,
+2238,
+46
+],
+"calc": [
+975,
+2238,
+46
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "sqrt{x} leq 1,2",
+"truth": [
+4125,
+1125,
+88
+],
+"calc": [
+4125,
+1123,
+88
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "A",
+"truth": [
+825,
+975,
+86
+],
+"calc": [
+825,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "k^{x+1}",
+"truth": [
+2146,
+1163,
+89
+],
+"calc": [
+2146,
+1163,
+89
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "left lceil x+1 right rceil",
+"truth": [
+4330,
+975,
+86
+],
+"calc": [
+4330,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "hat{a}",
+"truth": [
+600,
+1170,
+89
+],
+"calc": [
+600,
+1170,
+89
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "tilde{3x}^{2}",
+"truth": [
+1500,
+1358,
+90
+],
+"calc": [
+1500,
+1358,
+90
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "left(x right)^{2_{x}}",
+"truth": [
+1950,
+1296,
+90
+],
+"calc": [
+1950,
+1304,
+90
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "x_{-1}^{n+1}",
+"truth": [
+2221,
+1365,
+76
+],
+"calc": [
+2221,
+1365,
+75
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "prod_{n+1}^{2} {x}",
+"truth": [
+2221,
+2700,
+63
+],
+"calc": [
+2221,
+2700,
+63
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "tan^{2} 2x",
+"truth": [
+3000,
+1163,
+89
+],
+"calc": [
+3000,
+1163,
+89
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "pmatrix{x & -1 # 2x & 2 # -1 & alpha}",
+"truth": [
+3930,
+3225,
+61
+],
+"calc": [
+3930,
+3225,
+61
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "f(x)=left lbrace cases{x^{2} & (x<0) # 2x+1 & (x GEQ 0)} right .",
+"truth": [
+10830,
+2288,
+66
+],
+"calc": [
+10830,
+2288,
+66
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "cases{2x-3 & x<0 # x+1 & x=1}",
+"truth": [
+5925,
+2100,
+67
+],
+"calc": [
+5925,
+2100,
+67
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "eqalign{{1} over {2} & =c # x^{2} & =d+1}",
+"truth": [
+4490,
+3525,
+42
+],
+"calc": [
+4490,
+3563,
+42
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "root {alpha} of {f(x)}",
+"truth": [
+2935,
+1123,
+88
+],
+"calc": [
+2935,
+1123,
+88
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "pile{{1} over {2} # x^{2}}",
+"truth": [
+1025,
+3563,
+60
+],
+"calc": [
+1025,
+3563,
+60
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "(ab)",
+"truth": [
+1795,
+975,
+86
+],
+"calc": [
+1795,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "sqrt{a_{n}}",
+"truth": [
+1820,
+1318,
+75
+],
+"calc": [
+1820,
+1325,
+75
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "rm {AB} it +1",
+"truth": [
+3065,
+1000,
+86
+],
+"calc": [
+3065,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "x ~~ + x",
+"truth": [
+3305,
+1000,
+86
+],
+"calc": [
+3305,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "\"정답: \" x+1",
+"truth": [
+5175,
+1000,
+86
+],
+"calc": [
+5175,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{{a} over {b}} over {1,2}",
+"truth": [
+1920,
+3525,
+79
+],
+"calc": [
+1920,
+3525,
+78
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{{a} over {b}^{2}} over {f(x)_{1}}",
+"truth": [
+2965,
+3915,
+76
+],
+"calc": [
+2965,
+3894,
+75
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{12} over {{2} over {12}}",
+"truth": [
+2050,
+3525,
+42
+],
+"calc": [
+2050,
+3525,
+42
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{}",
+"truth": [
+500,
+1000,
+86
+],
+"calc": [
+500,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "{x+1}_{3x}",
+"truth": [
+3055,
+1177,
+72
+],
+"calc": [
+3055,
+1177,
+72
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "alpha # sqrt{x} # alpha",
+"truth": [
+1445,
+3273,
+26
+],
+"calc": [
+1445,
+3273,
+26
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "A leq {a} over {b}",
+"truth": [
+3320,
+2250,
+66
+],
+"calc": [
+3320,
+2250,
+66
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "a_{n}",
+"truth": [
+975,
+1177,
+72
+],
+"calc": [
+975,
+1177,
+72
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "12^{π}",
+"truth": [
+1500,
+1163,
+89
+],
+"calc": [
+1500,
+1163,
+89
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "left langle f(x) right rangle",
+"truth": [
+3490,
+975,
+86
+],
+"calc": [
+3490,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "vec{x}",
+"truth": [
+705,
+1170,
+89
+],
+"calc": [
+705,
+1170,
+89
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "arch{a}^{2}",
+"truth": [
+900,
+1423,
+86
+],
+"calc": [
+900,
+1423,
+86
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "sqrt{x}^{2x_{-1}}",
+"truth": [
+2933,
+1444,
+91
+],
+"calc": [
+2933,
+1431,
+91
+],
+"src": "synth"
+},
+{
+"font": "HancomEQN",
+"script": "12_{-1}^{n+1}",
+"truth": [
+2671,
+1365,
+76
+],
+"calc": [
+2671,
+1365,
+75
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "4 sqrt{3}",
+"truth": [
+2270,
+1125,
+88
+],
+"calc": [
+2270,
+1123,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {A} it (5,`3 sqrt{3})",
+"truth": [
+4865,
+1137,
+87
+],
+"calc": [
+4865,
+1131,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "sin theta_{1}: sin theta_{2}=sqrt{3}: sqrt{2}",
+"truth": [
+10795,
+1327,
+75
+],
+"calc": [
+10795,
+1325,
+75
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {A}_{it n} it left(sqrt{n}, ~n right)",
+"truth": [
+5315,
+1329,
+75
+],
+"calc": [
+5315,
+1340,
+74
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "a+k+-sqrt{a^{2}-2k}",
+"truth": [
+7595,
+1313,
+90
+],
+"calc": [
+7595,
+1311,
+90
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "left(p times q times r right)^{2}=left(-4 sqrt{3} right)^{2}=48",
+"truth": [
+12840,
+1292,
+90
+],
+"calc": [
+12840,
+1290,
+90
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {BE} it }=sqrt{25-k^{2}}",
+"truth": [
+6765,
+1325,
+89
+],
+"calc": [
+6765,
+1319,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "f left(root {3} of {k} right)=5",
+"truth": [
+4655,
+1125,
+88
+],
+"calc": [
+4655,
+1123,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {AD} it }=overline{rm {BC} it }=13 sqrt{2}",
+"truth": [
+8000,
+1195,
+88
+],
+"calc": [
+8000,
+1195,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {B} it (2,`0)",
+"truth": [
+3040,
+1000,
+86
+],
+"calc": [
+3040,
+1000,
+86
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "a(a>1)",
+"truth": [
+3785,
+975,
+86
+],
+"calc": [
+3785,
+975,
+86
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{1} over {a}>{1} over {2}",
+"truth": [
+3160,
+2250,
+66
+],
+"calc": [
+3160,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "=-{10} over {3}cos t+{2 sqrt{5}} over {3}sin t-{10} over {3}",
+"truth": [
+13695,
+2400,
+68
+],
+"calc": [
+13695,
+2398,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "cos angle rm {AQB} it =-{sqrt{6}} over {9}",
+"truth": [
+8985,
+2398,
+68
+],
+"calc": [
+8985,
+2398,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "sin left(theta_{1}+theta_{2} right)={2} over {{6 sqrt{3}} over {5}}={5} over {3 sqrt{3}}={5 sqrt{3}} over {9}",
+"truth": [
+17055,
+3825,
+43
+],
+"calc": [
+17055,
+3821,
+43
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{overline{rm {AB} it }} over {sin left(theta_{1}+theta_{2} right)}=2 times{3 sqrt{3}} over {5}",
+"truth": [
+11075,
+2672,
+64
+],
+"calc": [
+11075,
+2672,
+64
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {QB} it }={sin theta_{1}} over {sin theta_{2}}times overline{rm {QA} it }={sqrt{3}} over {sqrt{2}}times overline{rm {QA} it }",
+"truth": [
+13960,
+2654,
+64
+],
+"calc": [
+13960,
+2654,
+64
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "-{2 e^{2 sqrt{3}}} over {3}",
+"truth": [
+4131,
+2540,
+70
+],
+"calc": [
+4131,
+2542,
+70
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "TRIANGLE rm {ACB} it = {1} over {2} times 3 sqrt{2}p times 2p = 3 sqrt{2}p^{2}",
+"truth": [
+15615,
+2250,
+66
+],
+"calc": [
+15615,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "S_{n}={1} over {2}times sqrt{n}times n={1} over {2}`n^{{3} over {2}}",
+"truth": [
+11470,
+2679,
+72
+],
+"calc": [
+11470,
+2688,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "y_{rm {B} it}=y_{rm {D} it}={5 times 3^{2}} over {8 sqrt{15}}={3 sqrt{15}} over {8}",
+"truth": [
+12395,
+2588,
+65
+],
+"calc": [
+12395,
+2586,
+65
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "cos left(theta_{1}+theta_{2} right)=sqrt{1-left({5 sqrt{3}} over {9} right)^{2}}={sqrt{6}} over {9}",
+"truth": [
+16425,
+2717,
+72
+],
+"calc": [
+16425,
+2713,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{1} over {4}int _{f(1)}^{f(3)} g(x)`dx+int _{f(0)}^{f(2)} {2^{4g(x)}g`'(x)} over {x}`dx={q} over {p}sqrt{2}",
+"truth": [
+21439,
+2675,
+63
+],
+"calc": [
+21439,
+2671,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "sum _{k=1}^{n} {f left(root {3} of {k} right)} over {5 f(k)}",
+"truth": [
+5225,
+2700,
+63
+],
+"calc": [
+5225,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "p^{2}=6^{2}-left({3 sqrt{15}} over {2} right)^{2}={9} over {4}, ~~ q^{2}=r^{2}",
+"truth": [
+15435,
+2567,
+70
+],
+"calc": [
+15435,
+2565,
+70
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "sin angle rm {ACB} it = sqrt{1-left({3} over {5} right)^{2}} = {4} over {5}",
+"truth": [
+12745,
+2567,
+70
+],
+"calc": [
+12745,
+2565,
+70
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {AD} it }^{2}=(p-r)^{2}+left({9 sqrt{15}} over {8} right)^{2}=36",
+"truth": [
+14335,
+2567,
+70
+],
+"calc": [
+14335,
+2565,
+70
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {QA} it }^{2}={24} over {19}, ~~ overline{rm {QA} it }=sqrt{{24} over {19}}={2 sqrt{114}} over {19}",
+"truth": [
+16350,
+2400,
+68
+],
+"calc": [
+16350,
+2398,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "tan {7} over {6}pi = tan left(pi + {pi} over {6} right) = tan {pi} over {6} = {1} over {sqrt{3}}",
+"truth": [
+16340,
+2398,
+62
+],
+"calc": [
+16340,
+2398,
+62
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {C} it left({80} over {3}, ~8 sqrt{3} right)",
+"truth": [
+6115,
+2250,
+66
+],
+"calc": [
+6115,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "vec{rm {DX} it }cdot vec{rm {BC} it }=(cos t, ~sin t-sqrt{5})cdot left(-{10} over {3}, ~{2 sqrt{5}} over {3} right)",
+"truth": [
+21320,
+2400,
+68
+],
+"calc": [
+21320,
+2398,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{overline{rm {PF} it }} over {overline{rm {QF} it }}={1} over {2}, ~~ {overline{rm {PF} it }} over {overline{rm {FF} it `'}}={sqrt{6}} over {16}",
+"truth": [
+11120,
+2690,
+64
+],
+"calc": [
+11120,
+2690,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "90 DEG+{1} over {2}angle rm {C} it =120 DEG",
+"truth": [
+9165,
+2250,
+66
+],
+"calc": [
+9165,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "S_{25}-S_{1}={125} over {2}-{1} over {2}=62",
+"truth": [
+10975,
+2250,
+66
+],
+"calc": [
+10975,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{}_{3}rm {C}_{1} it ={3!} over {1!`2!}=3",
+"truth": [
+6295,
+2275,
+65
+],
+"calc": [
+6295,
+2275,
+65
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{1} over {a_{n}b_{n}} = {1} over {b_{n}-a_{n}}left({1} over {a_{n}}-{1} over {b_{n}} right)",
+"truth": [
+11540,
+2452,
+61
+],
+"calc": [
+11540,
+2452,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "a_{n+1}={4} over {5}left(a_{n+1}-a_{n} right)+rm \"(가)\" it",
+"truth": [
+12377,
+2250,
+66
+],
+"calc": [
+12377,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{overline{rm {QB} it }} over {sin theta_{1}}={overline{rm {QA} it }} over {sin theta_{2}}",
+"truth": [
+6685,
+2672,
+64
+],
+"calc": [
+6685,
+2672,
+64
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "lim _{t rightarrow 1} {9f`'(t)-4g`'(t)} over {t-1}",
+"truth": [
+8885,
+2425,
+62
+],
+"calc": [
+8885,
+2425,
+62
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "a_{n+1}=cases{{1} over {2} a_{n} & left(a_{n} rm \"이 짝수인 경우\" it right) # 2 a_{n}+12 & left(a_{n} rm \"이 홀수인 경우\" it right)}",
+"truth": [
+16196,
+3590,
+60
+],
+"calc": [
+16196,
+3595,
+60
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "sec ^{2}beta cdot{d beta} over {d alpha}={25-10 cos alpha} over {(5 cos alpha-2)^{2}}",
+"truth": [
+12585,
+2438,
+61
+],
+"calc": [
+12585,
+2438,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {P} it (A^{C})=1-rm {P} it (A)=1-{17} over {24}={7} over {24}",
+"truth": [
+15080,
+2250,
+66
+],
+"calc": [
+15080,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{x_{1}^{2}} over {a^{2}}-{t^{2}} over {b^{2}}=1",
+"truth": [
+5325,
+2828,
+66
+],
+"calc": [
+5325,
+2828,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "a_{1}times a_{6}=a cdot ar^{5}=a^{2}r^{5}=9 times left({1} over {3} right)^{5}={9} over {243}={1} over {27}",
+"truth": [
+21395,
+2417,
+68
+],
+"calc": [
+21395,
+2417,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{}_{4}rm {C}_{it r} it left(2x^{3} right)^{4-r}left({1} over {x^{2}} right)^{r} = {}_{4}rm {C}_{it r} it cdot 2^{4-r} cdot x^{12-5r}",
+"truth": [
+17648,
+2605,
+64
+],
+"calc": [
+17648,
+2605,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "int _{f(0)}^{f(2)} {2^{4g(x)}g`'(x)} over {x}`dx={1} over {4}int _{0}^{2} f(t+1)`dt",
+"truth": [
+17746,
+2675,
+63
+],
+"calc": [
+17746,
+2671,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "sum _{k=1}^{10}k^{2}times rm {P} it (S=k)={1} over {3^{5}}sum _{k=1}^{10}k^{2}c_{k}",
+"truth": [
+13560,
+2700,
+63
+],
+"calc": [
+13560,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "int _{1}^{2}left(-{3} over {2}x+{5} over {2} right)dx=left[-{3} over {4}x^{2}+{5} over {2}x right]_{1}^{2}={1} over {4}",
+"truth": [
+19015,
+2642,
+63
+],
+"calc": [
+19015,
+2643,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "sum _{k=1}^{10}left(k^{2} times rm {P} it left(overline{X}={k} over {5} right) right)=a",
+"truth": [
+10420,
+2700,
+63
+],
+"calc": [
+10420,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "-left lbrace{M(M+1)} over {2} right rbrace^{2}+{M(M+1)(2M+1)} over {30}",
+"truth": [
+17595,
+2417,
+68
+],
+"calc": [
+17595,
+2417,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "p^{2}-4q-left({3} over {2} right)^{2}=0 ~~ rm \"즉\" it ~~ p^{2}-4q={9} over {4}",
+"truth": [
+16515,
+2417,
+68
+],
+"calc": [
+16515,
+2417,
+68
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {CG} it }^{2}=4^{2}+g^{2}=16+{16} over {7}={128} over {7}",
+"truth": [
+14055,
+2250,
+66
+],
+"calc": [
+14055,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "left(cos (b pi x)-{1} over {2} right)left(a cos (b pi x)+{a+2} over {2} right)=0",
+"truth": [
+17980,
+2250,
+66
+],
+"calc": [
+17980,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {B} it left({alpha} over {b pi}, ~0 right)",
+"truth": [
+4370,
+2250,
+66
+],
+"calc": [
+4370,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {AH} it }=left|overline{rm {CA} it }-overline{rm {CH} it } right|=left|(z+2)-{z+5} over {2} right|={|z-1|} over {2}",
+"truth": [
+20975,
+2250,
+66
+],
+"calc": [
+20975,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "0.dot{0}dot{2} = {02} over {99} = {2} over {99}",
+"truth": [
+7045,
+2250,
+66
+],
+"calc": [
+7045,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {CH} it }=overline{rm {BC} it }cos 60 DEG={z+5} over {2}, ~~ overline{rm {BH} it }=overline{rm {BC} it }sin 60 DEG",
+"truth": [
+20285,
+2250,
+66
+],
+"calc": [
+20285,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "f(x)=cases{(x+2)(x-a) & (x<0) # -{49} over {16}x(x-b) & (x geq 0)}",
+"truth": [
+13635,
+3375,
+61
+],
+"calc": [
+13635,
+3375,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "f(x)=cases{5 & (x rm \"가 자연수가 아닌 경우\" it ) # {1} over {x} & (x rm \"가 자연수인 경우\" it )}",
+"truth": [
+16335,
+3400,
+61
+],
+"calc": [
+16335,
+3400,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "B = {1} over {2}left( matrix{2 & 0 # 6 & 4} right) = left( matrix{1 & 0 # 3 & 2} right)",
+"truth": [
+8055,
+2250,
+66
+],
+"calc": [
+8055,
+2250,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "log _{9} a+log _{3} b=2, ~~ log _{3} a=8 log _{9} b",
+"truth": [
+15465,
+1190,
+72
+],
+"calc": [
+15465,
+1195,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{}_{9}rm {H}_{it 4-m} it = {}_{12-m}rm {C}_{8} it",
+"truth": [
+7352,
+1192,
+72
+],
+"calc": [
+7352,
+1209,
+71
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "a_{2n} = a_{n}+1, # a_{4n+3} = a_{4n+1} = a_{n}+4",
+"truth": [
+10377,
+2454,
+35
+],
+"calc": [
+10377,
+2454,
+34
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "t_{1}=2 left(t_{2}+t_{3} right)",
+"truth": [
+6025,
+1177,
+72
+],
+"calc": [
+6025,
+1177,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "angle rm {AQB} it =pi-left(theta_{1}+theta_{2} right)",
+"truth": [
+9755,
+1190,
+72
+],
+"calc": [
+9755,
+1195,
+72
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {AB} it }=left|log _{2}t-log _{2}(t-a) right|, ~~ overline{rm {BC} it }=(t+a)-t=a",
+"truth": [
+21780,
+1385,
+76
+],
+"calc": [
+21780,
+1390,
+76
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {AB} it }=2 log _{2}k-(-log _{2}k)=3 log _{2}k",
+"truth": [
+15025,
+1385,
+76
+],
+"calc": [
+15025,
+1390,
+76
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "lim _{x rightarrow -1+} f(x) + lim _{x rightarrow 2-} f(x) = 3 + (-1) = 2",
+"truth": [
+17582,
+1875,
+51
+],
+"calc": [
+17582,
+1875,
+51
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "a_{n+1}=cases{a_{n}+k & left(a_{n} leq 0 right) # a_{n}-2 & left(a_{n}>0 right)}",
+"truth": [
+10681,
+2504,
+64
+],
+"calc": [
+10681,
+2504,
+64
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "x^{2}+ax-6 leq 0",
+"truth": [
+6890,
+1163,
+89
+],
+"calc": [
+6890,
+1163,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "0^{rm \"이상\" it}",
+"truth": [
+2025,
+1168,
+89
+],
+"calc": [
+2025,
+1181,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "v_{1}(t)=t^{2}-t, ~~ v_{2}(t)=t",
+"truth": [
+10915,
+1365,
+76
+],
+"calc": [
+10915,
+1365,
+75
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "{}_{4}rm {C}_{2} it cdot 2^{2} = 6 cdot 4 = 24",
+"truth": [
+9105,
+1365,
+76
+],
+"calc": [
+9105,
+1365,
+75
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "2a_{1}left(a_{1}+a_{3} right)=2a^{2}left(1+r^{2} right)=20",
+"truth": [
+12890,
+1365,
+76
+],
+"calc": [
+12890,
+1365,
+75
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "3 sum _{k=1}^{15}a_{k}+30=60",
+"truth": [
+7565,
+2700,
+63
+],
+"calc": [
+7565,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "sum _{k=1}^{5}left(2a_{k}+b_{k} right)-sum _{k=1}^{5}left(a_{k}+b_{k} right)=19-10",
+"truth": [
+16270,
+2700,
+63
+],
+"calc": [
+16270,
+2700,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "a_{ij}=cases{i-(-1)^{j} & (i=j) # i & (i ≠ j)}",
+"truth": [
+10175,
+2288,
+66
+],
+"calc": [
+10175,
+2288,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "b_{n}=cases{a_{n}-a_{1} & left(left|a_{n} right| geq 10 right) # left(a_{n} right)^{2} & left(left|a_{n} right|<10 right)}",
+"truth": [
+11085,
+2692,
+64
+],
+"calc": [
+11085,
+2692,
+63
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "left|-4a^{2}-8a-2 right| = 2",
+"truth": [
+8845,
+1163,
+89
+],
+"calc": [
+8845,
+1163,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {P} it left(A^{C} right)",
+"truth": [
+2925,
+1175,
+88
+],
+"calc": [
+2925,
+1171,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "vec{b}cdot vec{c}=(vec{a}+vec{c})cdot vec{c}=vec{a}cdot vec{c}+|vec{c}|^{2}=-28+36=8",
+"truth": [
+20380,
+1170,
+89
+],
+"calc": [
+20380,
+1170,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {CD} it }^{2} = (3 cos theta - 3)^{2} + (3 sin theta)^{2} = 18 - 18 cos theta",
+"truth": [
+20015,
+1370,
+90
+],
+"calc": [
+20015,
+1366,
+90
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "f(x) = int (6x^{2}+5)`dx = 2x^{3}+5x+C",
+"truth": [
+16745,
+1911,
+66
+],
+"calc": [
+16745,
+1911,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "f(x)=int left(6x^{2}-2x right)dx=2x^{3}-x^{2}+C",
+"truth": [
+17060,
+1911,
+66
+],
+"calc": [
+17060,
+1911,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "f(x)=cases{7x+a & (x leq 2) # x^{2}+ax & (x>2)}",
+"truth": [
+10740,
+2288,
+66
+],
+"calc": [
+10740,
+2288,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "AB=left( matrix{-1 & a # 2 & b} right)left( matrix{1 & -3 # 2 & -b} right)=left( matrix{2a-1 & 3-ab # 2b+2 & -b^{2}-6} right)",
+"truth": [
+16895,
+2288,
+66
+],
+"calc": [
+16895,
+2288,
+66
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "8=8 left|f`'(3) right|",
+"truth": [
+5785,
+1000,
+86
+],
+"calc": [
+5785,
+1000,
+86
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "(rm \"우미분계수\" it )-(rm \"좌미분계수\" it )=-8 left|f`'(beta) right|",
+"truth": [
+19195,
+1000,
+86
+],
+"calc": [
+19195,
+1000,
+86
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {Q} it left(overline{rm {AP} it }<overline{rm {AQ} it } right)",
+"truth": [
+5895,
+1195,
+88
+],
+"calc": [
+5895,
+1195,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "2 vec{a}+vec{b}=2(k, 2)+(k, 3)=(3k, 7)",
+"truth": [
+13900,
+1170,
+89
+],
+"calc": [
+13900,
+1170,
+89
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {AB} it }=13",
+"truth": [
+3690,
+1195,
+88
+],
+"calc": [
+3690,
+1195,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "f(n) = cases{10000 & (n leq 50) # 10000+150(n-50) & (n geq 51)}",
+"truth": [
+16950,
+2100,
+67
+],
+"calc": [
+16950,
+2100,
+67
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "N(c)=cases{0 & (c>4) # 1 & (c leq 0 ~rm \"또는\" it ~ c=4) # 2 & (0<c<4)}",
+"truth": [
+13245,
+3250,
+61
+],
+"calc": [
+13245,
+3250,
+61
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "= left( matrix{2 & 0 # 6 & 4} right)",
+"truth": [
+3035,
+2100,
+67
+],
+"calc": [
+3035,
+2100,
+67
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "n-sqrt{401}>0",
+"truth": [
+6135,
+1125,
+88
+],
+"calc": [
+6135,
+1123,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {D} it (-1, +- 2 sqrt{2}, 3)",
+"truth": [
+7490,
+1137,
+87
+],
+"calc": [
+7490,
+1131,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "k+3=sqrt{9k^{2}+9}",
+"truth": [
+7735,
+1313,
+90
+],
+"calc": [
+7735,
+1311,
+90
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "root {3} of {7^{6}} = root {3} of {left(7^{2} right)^{3}} = 7^{2} = 49",
+"truth": [
+10720,
+1480,
+91
+],
+"calc": [
+10720,
+1478,
+91
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "overline{rm {AE} it }=sqrt{overline{rm {BE} it }^{2}-overline{rm {AB} it }^{2}}=sqrt{2^{2}-1^{2}}=sqrt{3}",
+"truth": [
+16635,
+1520,
+91
+],
+"calc": [
+16635,
+1514,
+91
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "left(sqrt{n}, ~0 right)",
+"truth": [
+3965,
+1137,
+87
+],
+"calc": [
+3965,
+1131,
+88
+],
+"src": "corpus"
+},
+{
+"font": "HYhwpEQ",
+"script": "f(x)= left lbrace cases{x^{2} & x=1 # {a} over {b} & x GEQ 0 # {a} over {b} & x GEQ 0 # 2x-3 & x GEQ 0} right .",
+"truth": [
+11182,
+7088,
+55
+],
+"calc": [
+11182,
+7088,
+55
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "eqalign{a+b & = 0 # a+b & =c # {1} over {2} & =d+1}",
+"truth": [
+5470,
+4450,
+20
+],
+"calc": [
+5470,
+4500,
+19
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "root {2} of {alpha}",
+"truth": [
+1895,
+1123,
+88
+],
+"calc": [
+1895,
+1123,
+88
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "pile{{1} over {2} # bc # x^{2}}",
+"truth": [
+1025,
+4688,
+58
+],
+"calc": [
+1025,
+4688,
+58
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "[2]",
+"truth": [
+1195,
+975,
+86
+],
+"calc": [
+1195,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "sqrt{f(x)}",
+"truth": [
+3310,
+1123,
+88
+],
+"calc": [
+3310,
+1123,
+88
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "it {f} it +1",
+"truth": [
+2090,
+1000,
+86
+],
+"calc": [
+2090,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "a~~a",
+"truth": [
+2050,
+1000,
+86
+],
+"calc": [
+2050,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm \"(가)\" it a",
+"truth": [
+2395,
+1000,
+86
+],
+"calc": [
+2395,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{sqrt{x}} over {a_{n}}",
+"truth": [
+2320,
+2600,
+63
+],
+"calc": [
+2320,
+2600,
+63
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{x^{2}} over {sqrt{x}_{1}}",
+"truth": [
+2695,
+2781,
+60
+],
+"calc": [
+2695,
+2788,
+60
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{-a} over {{x} over {-a}}",
+"truth": [
+2490,
+3525,
+42
+],
+"calc": [
+2490,
+3525,
+42
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{ }",
+"truth": [
+500,
+1000,
+86
+],
+"calc": [
+500,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "A_{f(x)}",
+"truth": [
+2348,
+1177,
+72
+],
+"calc": [
+2348,
+1177,
+72
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "x^{2} # A",
+"truth": [
+975,
+2238,
+46
+],
+"calc": [
+975,
+2238,
+46
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "sqrt{x} leq 1,2",
+"truth": [
+4500,
+1125,
+88
+],
+"calc": [
+4500,
+1123,
+88
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "A",
+"truth": [
+825,
+975,
+86
+],
+"calc": [
+825,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "k^{x+1}",
+"truth": [
+2146,
+1163,
+89
+],
+"calc": [
+2146,
+1163,
+89
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "left lceil x+1 right rceil",
+"truth": [
+4330,
+975,
+86
+],
+"calc": [
+4330,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "hat{a}",
+"truth": [
+600,
+1170,
+89
+],
+"calc": [
+600,
+1170,
+89
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "tilde{3x}^{2}",
+"truth": [
+1500,
+1358,
+90
+],
+"calc": [
+1500,
+1358,
+90
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "left(x right)^{2_{x}}",
+"truth": [
+1950,
+1296,
+90
+],
+"calc": [
+1950,
+1304,
+90
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "x_{-1}^{n+1}",
+"truth": [
+2221,
+1365,
+76
+],
+"calc": [
+2221,
+1365,
+75
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "prod_{n+1}^{2} {x}",
+"truth": [
+2221,
+2700,
+63
+],
+"calc": [
+2221,
+2700,
+63
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "tan^{2} 2x",
+"truth": [
+3000,
+1163,
+89
+],
+"calc": [
+3000,
+1163,
+89
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "pmatrix{x & -1 # 2x & 2 # -1 & alpha}",
+"truth": [
+3930,
+3225,
+61
+],
+"calc": [
+3930,
+3225,
+61
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "f(x)=left lbrace cases{x^{2} & (x<0) # 2x+1 & (x GEQ 0)} right .",
+"truth": [
+10830,
+2288,
+66
+],
+"calc": [
+10830,
+2288,
+66
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "cases{2x-3 & x<0 # x+1 & x=1}",
+"truth": [
+5925,
+2100,
+67
+],
+"calc": [
+5925,
+2100,
+67
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "eqalign{{1} over {2} & =c # x^{2} & =d+1}",
+"truth": [
+4415,
+3525,
+42
+],
+"calc": [
+4415,
+3563,
+42
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "root {alpha} of {f(x)}",
+"truth": [
+3310,
+1123,
+88
+],
+"calc": [
+3310,
+1123,
+88
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "pile{{1} over {2} # x^{2}}",
+"truth": [
+1025,
+3563,
+60
+],
+"calc": [
+1025,
+3563,
+60
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "(ab)",
+"truth": [
+1795,
+975,
+86
+],
+"calc": [
+1795,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "sqrt{a_{n}}",
+"truth": [
+2195,
+1318,
+75
+],
+"calc": [
+2195,
+1325,
+75
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "rm {AB} it +1",
+"truth": [
+2990,
+1000,
+86
+],
+"calc": [
+2990,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "x ~~ + x",
+"truth": [
+3305,
+1000,
+86
+],
+"calc": [
+3305,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "\"정답: \" x+1",
+"truth": [
+5175,
+1000,
+86
+],
+"calc": [
+5175,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{{a} over {b}} over {1,2}",
+"truth": [
+1920,
+3525,
+79
+],
+"calc": [
+1920,
+3525,
+78
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{{a} over {b}^{2}} over {f(x)_{1}}",
+"truth": [
+2965,
+3915,
+76
+],
+"calc": [
+2965,
+3894,
+75
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{12} over {{2} over {12}}",
+"truth": [
+2050,
+3525,
+42
+],
+"calc": [
+2050,
+3525,
+42
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{}",
+"truth": [
+500,
+1000,
+86
+],
+"calc": [
+500,
+1000,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "{x+1}_{3x}",
+"truth": [
+3055,
+1177,
+72
+],
+"calc": [
+3055,
+1177,
+72
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "alpha # sqrt{x} # alpha",
+"truth": [
+1820,
+3273,
+26
+],
+"calc": [
+1820,
+3273,
+26
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "A leq {a} over {b}",
+"truth": [
+3320,
+2250,
+66
+],
+"calc": [
+3320,
+2250,
+66
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "a_{n}",
+"truth": [
+975,
+1177,
+72
+],
+"calc": [
+975,
+1177,
+72
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "12^{π}",
+"truth": [
+1500,
+1163,
+89
+],
+"calc": [
+1500,
+1163,
+89
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "left langle f(x) right rangle",
+"truth": [
+3490,
+975,
+86
+],
+"calc": [
+3490,
+975,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "vec{x}",
+"truth": [
+705,
+1170,
+89
+],
+"calc": [
+705,
+1170,
+89
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "arch{a}^{2}",
+"truth": [
+900,
+1423,
+86
+],
+"calc": [
+900,
+1423,
+86
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "sqrt{x}^{2x_{-1}}",
+"truth": [
+3308,
+1444,
+91
+],
+"calc": [
+3308,
+1431,
+91
+],
+"src": "synth"
+},
+{
+"font": "HYhwpEQ",
+"script": "12_{-1}^{n+1}",
+"truth": [
+2671,
+1365,
+76
+],
+"calc": [
+2671,
+1365,
+75
+],
+"src": "synth"
+}
+]
+}

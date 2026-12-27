@@ -47,6 +47,25 @@ async function purgeOldBlockedSignups(): Promise<number | null> {
   return data?.length ?? 0;
 }
 
+// 재가입 차단 원장(0032) — 보유 기간(탈퇴일 + 1년)이 지난 행을 하루 1회 지운다.
+// 지급 판정은 expires_at 을 따로 확인하므로 정리가 늦어져도 만료 행이 막지는 않는다.
+async function purgeExpiredEmailLedger(): Promise<number | null> {
+  const { allowed } = await checkRateLimit("emailledger:purge", 1, 24 * 60 * 60 * 1000);
+  if (!allowed) return null;
+
+  const { count, error } = await createAdminClient()
+    .from("email_abuse_ledger")
+    .delete({ count: "exact" })
+    .lt("expires_at", new Date().toISOString());
+
+  if (error) {
+    // 0032 미적용 등 — 감시 자체는 계속되어야 한다
+    console.warn("[signup-surge] 재가입 원장 정리 실패", { error: error.message });
+    return null;
+  }
+  return count ?? 0;
+}
+
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -64,5 +83,14 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  return NextResponse.json({ ok: true, purged });
+  let ledgerPurged: number | null = null;
+  try {
+    ledgerPurged = await purgeExpiredEmailLedger();
+  } catch (error) {
+    console.warn("[signup-surge] 재가입 원장 정리 예외", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  return NextResponse.json({ ok: true, purged, ledger_purged: ledgerPurged });
 }

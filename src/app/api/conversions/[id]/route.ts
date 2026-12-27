@@ -1,13 +1,14 @@
-import { getAuthUser } from "@/lib/supabase/auth-helper";
+import { getBearerAuthUser } from "@/lib/supabase/auth-helper";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 
-// 변환 상태 업데이트 (완료/실패)
+// 변환 상태 업데이트 (완료/실패) — 데스크톱 앱 전용(Bearer).
+// 웹 변환은 서버가 센 칸으로만 정산하므로 여기서 완료·실패를 보고할 수 없다(설계서 §3-1-1).
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getAuthUser();
+  const user = await getBearerAuthUser();
   const { id } = await params;
 
   if (!user) {
@@ -32,6 +33,26 @@ export async function PATCH(
 
   const adminClient = createAdminClient();
 
+  const { data: row, error: rowError } = await adminClient
+    .from("conversions")
+    .select("source, ai_solution_count, ai_solution_credits")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (rowError) {
+    console.error("[conversions:PATCH] lookup failed", rowError);
+    return NextResponse.json(
+      { error: "변환 상태를 업데이트하지 못했습니다." },
+      { status: 500 }
+    );
+  }
+  if (row?.source === "web") {
+    return NextResponse.json(
+      { error: "이미 처리되었거나 찾을 수 없는 변환입니다." },
+      { status: 409 }
+    );
+  }
+
   // 환불 크레딧 = 실패한 문제·해설 수(1크레딧씩) + 실패한 AI 해설 수 × 그 변환의 AI 해설 단가.
   // 단가는 차감 때 기록된 값(ai_solution_credits / ai_solution_count)을 쓴다 — 기념가가
   // 변환 도중 끝나도 차감한 만큼만 돌려준다 (D-037).
@@ -45,12 +66,6 @@ export async function PATCH(
     Number.isFinite(failedAiCount) &&
     failedAiCount > 0
   ) {
-    const { data: row } = await adminClient
-      .from("conversions")
-      .select("ai_solution_count, ai_solution_credits")
-      .eq("id", id)
-      .eq("user_id", user.id)
-      .maybeSingle();
     const aiCount = Number(row?.ai_solution_count ?? 0);
     const aiCredits = Number(row?.ai_solution_credits ?? 0);
     if (aiCount > 0 && aiCredits > 0) {
