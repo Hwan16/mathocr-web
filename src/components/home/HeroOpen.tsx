@@ -2,7 +2,8 @@
 
 // 홈 첫 화면 — 웹 변환이 열려 있을 때(설계서 docs/HOME_UPLOAD_SPEC_2026-12-27.md §3-1). 첫 화면이 곧 '올리는 화면'이다.
 //   · 마우스 기기(md 이상): 웹 창 틀 안에 끌어 놓는 칸 하나 + [파일 고르기]. 창 어디에 끌어 놓거나 Ctrl/⌘+V 로 붙여 넣어도 받는다.
-//   · 손가락 기기·좁은 창: [시험지 사진 찍기] → [사진·PDF 고르기] → [PC 프로그램 설치 링크 받기](조용한 글자 버튼).
+//   · 손가락 기기·좁은 창: [시험지 사진 찍기] → [사진·PDF 고르기].
+//   · PC 프로그램 안내(다운로드 버튼·설치 링크 보내기)는 여기 두지 않는다 — 웹 변환과 헷갈린다(2026-12-28 사용자 결정). 상단 메뉴 [다운로드]와 아래 #download 구역에 있다.
 // 파일을 고르는 것만으로 AI 인식·변환이 불리거나 크레딧이 빠지는 일은 없다 — 홈은 파일을 읽지도 않고 메모리에 맡긴 채 /convert 로 넘어갈 뿐이다.
 // 그 파일을 어떻게 이어받는지는 /convert 의 부팅이 정한다(ConvertApp.tsx, lib/web-convert/browser/handoff.ts).
 // 문구는 lib/web-entry-copy.ts 의 HOME_UPLOAD_COPY — /convert 의 같은 문장(copy.ts UPLOAD)과 같다는 것을 시험이 잠근다.
@@ -10,12 +11,11 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createMoveLock } from "@/components/home/move-lock";
-import SendToPcButton from "@/components/SendToPcButton";
 import { CameraIcon, ImageIcon, Spinner, UploadIcon } from "@/components/convert/icons";
 import { usePasteKeyLabel, useFileIntake, type UploadMethod } from "@/components/convert/useFileIntake";
 import { trackEvent } from "@/lib/analytics";
 import { clearHandoff, putHandoff } from "@/lib/web-convert/browser/handoff";
-import { HOME_UPLOAD_COPY as C, HOME_WEB_COPY, WEB_CONVERT_PATH } from "@/lib/web-entry-copy";
+import { HOME_UPLOAD_COPY as C, WEB_CONVERT_PATH } from "@/lib/web-entry-copy";
 
 const ACCEPT = "image/*,application/pdf,.pdf";
 
@@ -85,11 +85,9 @@ export default function HeroOpen({ isLoggedIn, accountId = null, downloadGuideOp
   return (
     <section className="border-b border-zinc-200 bg-gradient-to-b from-[var(--accent-soft)] to-white">
       <div className="max-w-screen-2xl mx-auto px-6 lg:px-12 pt-9 pb-10 lg:pt-12 lg:pb-16">
-        {/* 세 덩어리: A(제목·보라 한 줄·본문) · B(올리기) · C(프로그램 다운로드). 좁은 폭에서는 A → B → C 순으로 쌓여
-            '업로드 창이 다운로드 버튼보다 위'가 되고, lg 이상에서는 A·C 가 왼쪽, B 가 오른쪽 두 칸을 차지한다 */}
-        <div className="grid items-center gap-6 lg:grid-cols-[5fr_7fr] lg:gap-x-14 lg:gap-y-0">
-          {/* 손가락 기기의 넓은 화면(가로 태블릿)에서는 C 가 없으니 A 가 두 칸을 차지해 오른쪽 버튼들과 가운데를 맞춘다 */}
-          <div className="lg:col-start-1 lg:row-start-1 pointer-coarse:lg:row-span-2 pointer-fine:lg:self-end">
+        {/* 두 덩어리: 제목·보라 한 줄·본문(왼쪽) · 올리기(오른쪽). 좁은 폭에서는 이 순서로 쌓인다 */}
+        <div className="grid items-center gap-6 lg:grid-cols-[5fr_7fr] lg:gap-x-14">
+          <div>
             {/* 1024~1279px 은 왼쪽 칸이 좁아 제목이 네 줄로 깨지지 않게 한 단계 작게 */}
             <h1 className="mb-3 text-[32px] font-bold leading-[1.22] tracking-tight lg:mb-5 lg:text-[2.5rem] lg:leading-[1.2] xl:text-[3.2rem] xl:leading-[1.18]">
               수학문제 OCR,
@@ -109,7 +107,7 @@ export default function HeroOpen({ isLoggedIn, accountId = null, downloadGuideOp
             </p>
           </div>
 
-          <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="min-w-0">
             {/* 마우스 기기 — 웹 창 틀 안에 끌어 놓는 칸 하나(전/후 그림은 두지 않는다: 올리는 칸이 주인공) */}
             <div
               className={`hidden overflow-hidden rounded-xl border bg-white shadow-[0_24px_64px_-16px_rgba(24,24,27,0.18)] pointer-fine:md:block ${
@@ -197,30 +195,6 @@ export default function HeroOpen({ isLoggedIn, accountId = null, downloadGuideOp
                 </>
               )}
             </p>
-
-            {/* 휴대폰은 설치할 수 없다 — 올리기 버튼보다 한 걸음 물러난 글자 버튼으로 'PC 로 설치 링크 보내 두기'(M1, docs/MOBILE_TO_PC_PLAN_2026-10-28.md) */}
-            <SendToPcButton
-              location="hero"
-              path={isLoggedIn ? "/start" : "/"}
-              label={HOME_WEB_COPY.sendToPc}
-              icon="solar:monitor-linear"
-              buttonClassName="h-11 text-[15px]"
-              className="mt-2 pointer-fine:md:hidden"
-              quiet
-            />
-          </div>
-
-          {/* 마우스 기기 — 조용한 프로그램 안내. 좁은 폭에서는 올리기 창 아래로 내려간다(DOM 순서) */}
-          <div className="hidden pointer-fine:md:block text-center lg:col-start-1 lg:row-start-2 lg:self-start lg:text-left">
-            <a
-              href="#download"
-              onClick={() => trackEvent("nav_click", { label: isLoggedIn ? "download_hero" : "download_hero_secondary" })}
-              className="btn-outline inline-flex h-12 items-center gap-2 rounded-lg px-5 text-[15px] lg:mt-7"
-            >
-              <iconify-icon icon="solar:download-minimalistic-linear" width="18" />
-              {HOME_WEB_COPY.download}
-            </a>
-            <p className="mt-2.5 text-[13px] text-zinc-500">{C.downloadNote}</p>
           </div>
         </div>
       </div>

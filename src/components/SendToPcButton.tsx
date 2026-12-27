@@ -30,10 +30,6 @@ export default function SendToPcButton({
   path = "/",
   hint,
   className = "",
-  label = "내 카톡으로 보내 두기",
-  icon = "solar:share-linear",
-  buttonClassName = "px-8 py-4 text-base",
-  quiet = false,
 }: {
   /** 추적용 위치 이름 (hero · download · signup_done) */
   location: string;
@@ -42,13 +38,6 @@ export default function SendToPcButton({
   /** 버튼 아래 작은 안내(평상시). 주변에 이미 설명이 있으면 생략 */
   hint?: string;
   className?: string;
-  /** 버튼 글자·아이콘 — 정하지 않으면 '내 카톡으로 보내 두기'(가입 완료·다운로드 자리 그대로) */
-  label?: string;
-  icon?: string;
-  /** 크기 클래스(기본 px-8 py-4 text-base). 홈 히어로는 높이를 맞추려고 h-12 를 넘긴다 */
-  buttonClassName?: string;
-  /** 테두리 없는 조용한 글자 버튼(홈 첫 화면의 휴대폰 줄 — 올리기 버튼이 주인공이라 이 버튼은 한 걸음 물러난다). 정하지 않으면 지금 모양 그대로 */
-  quiet?: boolean;
 }) {
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
   const [manualUrl, setManualUrl] = useState("");
@@ -89,14 +78,10 @@ export default function SendToPcButton({
       <button
         type="button"
         onClick={handleClick}
-        className={
-          quiet
-            ? `w-full rounded-lg inline-flex items-center justify-center gap-2 font-medium text-zinc-600 transition-colors hover:text-zinc-900 ${buttonClassName}`
-            : `btn-outline w-full rounded-lg inline-flex items-center justify-center gap-2 ${buttonClassName}`
-        }
+        className="btn-outline w-full rounded-lg inline-flex items-center justify-center gap-2 px-8 py-4 text-base"
       >
-        <iconify-icon icon={icon} width="20" />
-        {label}
+        <iconify-icon icon="solar:share-linear" width="20" />
+        내 카톡으로 보내 두기
       </button>
       {(state !== "idle" || hint) && (
         <p className="mt-2.5 text-sm text-zinc-600 leading-relaxed text-center" aria-live="polite">

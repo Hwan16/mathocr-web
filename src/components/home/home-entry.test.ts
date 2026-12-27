@@ -281,23 +281,25 @@ test("홈(켜짐): 파일 입력 — 고르기는 여러 개(사진·PDF), 카�
   assert.equal(count(hero, 'type="file"'), 2);
 });
 
-test("홈(켜짐): 손가락 기기·좁은 창 = 사진 찍기(주) → 사진·PDF 고르기 → PC 설치 링크 / 마우스 md 이상 = 올리기 칸 + 다운로드 — 둘 중 하나만 보인다", () => {
+test("홈(켜짐): 손가락 기기·좁은 창 = 사진 찍기(주) → 사진·PDF 고르기 / 마우스 md 이상 = 올리기 칸 — 둘 중 하나만 보인다", () => {
   const hero = render(HeroOpen, { isLoggedIn: false, downloadGuideOpen: false });
-  // 손가락 묶음·보내기 버튼은 pointer-fine:md:hidden, 올리기 창·다운로드 묶음은 hidden pointer-fine:md:block — 서로 정확히 반대다
+  // 손가락 묶음은 pointer-fine:md:hidden, 올리기 창은 hidden pointer-fine:md:block — 서로 정확히 반대다
   const camera = hero.indexOf(HOME_UPLOAD_COPY.camera);
-  const pickMobile = hero.indexOf(HOME_UPLOAD_COPY.pickMobile);
-  const sendToPc = hero.indexOf(HOME_WEB_COPY.sendToPc);
-  assert.ok(camera > 0 && camera < pickMobile && pickMobile < sendToPc, "휴대폰 순서: 촬영 → 고르기 → 설치 링크");
+  assert.ok(camera > 0 && camera < hero.indexOf(HOME_UPLOAD_COPY.pickMobile), "휴대폰 순서: 촬영 → 고르기");
   assert.match(hero, /<div class="pointer-fine:md:hidden"><button[^>]*class="btn-primary [^"]*h-14 w-full/);
-  assert.match(hero, /<div class="mt-2 pointer-fine:md:hidden"><button[^>]*class="w-full rounded-lg inline-flex [^"]*text-zinc-600/);
   assert.match(hero, /<div class="hidden overflow-hidden rounded-xl border [^"]*pointer-fine:md:block/);
-  const download = hero.match(/<div class="hidden pointer-fine:md:block [^"]*"><a href="#download"[\s\S]*?<\/a>/)?.[0] ?? "";
-  assert.ok(download.includes(HOME_WEB_COPY.download), "다운로드 버튼 묶음");
-  assert.equal(count(hero, HOME_WEB_COPY.download), 1);
-  assert.equal(count(hero, HOME_WEB_COPY.sendToPc), 1);
-  // 좁은 폭(mouse 768~1023)에서는 올리기 창이 다운로드보다 위(DOM 순서)
-  assert.ok(hero.indexOf(HOME_UPLOAD_COPY.dropHere) < hero.indexOf(HOME_WEB_COPY.download));
-  assert.ok(hero.includes(HOME_UPLOAD_COPY.downloadNote));
+});
+
+// 12-28 사용자 결정: 첫 화면에 프로그램 안내가 있으면 웹 변환과 헷갈린다 — 상단 메뉴 [다운로드]와 #download 구역에만 둔다
+test("홈(켜짐): 첫 화면에는 PC 프로그램 안내가 없고(로그인 여부 무관), 다운로드 구역에는 PC 버튼·휴대폰 보내기 버튼이 그대로 있다", async () => {
+  for (const isLoggedIn of [false, true]) {
+    const hero = render(HeroOpen, { isLoggedIn, downloadGuideOpen: false });
+    assert.doesNotMatch(hero, /프로그램|설치 링크|다운로드|<a /);
+  }
+  const open = await openHtml();
+  assert.match(open.slice(0, open.indexOf("</header>")), /<a href="#download"[^>]*>다운로드<\/a>/);
+  const download = sectionById(open, "download");
+  assert.ok(download.includes("Windows용 다운로드") && download.includes("내 카톡으로 보내 두기"));
 });
 
 test("홈(켜짐): '가입하면 N문제 무료'는 로그아웃일 때만", () => {
@@ -600,7 +602,6 @@ test("GA: 닫힘 히어로 — 옛 라벨(가입 cta_click sign_up_free_15/hero 
 test("GA: 켜짐 첫 화면·사용법·다운로드 구역의 호출 이름", () => {
   const hero = read("components/home/HeroOpen.tsx");
   assert.match(hero, /trackEvent\("cta_click", \{ label: "home_upload", location: "hero", method \}\)/);
-  assert.match(hero, /trackEvent\("nav_click", \{ label: isLoggedIn \? "download_hero" : "download_hero_secondary" \}\)/);
   assert.match(read("components/home/WebGuide.tsx"), /trackEvent\("nav_click", \{ label: "program_guide_link" \}\)/);
   assert.match(read("app/HomeClient.tsx"), /trackEvent\("nav_click", \{ label: "program_guide_download" \}\)/);
 });
@@ -892,7 +893,7 @@ test("사용법 글의 링크는 /help/program-guide 를 가리킨다(수식 사
   }
 });
 
-test("SendToPcButton: quiet 를 정하지 않으면 지금 모양(btn-outline) 그대로", async () => {
+test("SendToPcButton: 모양은 btn-outline 하나", async () => {
   const { default: SendToPcButton } = await import("../SendToPcButton.tsx");
   const html = render(SendToPcButton, { location: "download" });
   assert.match(html, /<button type="button" class="btn-outline w-full rounded-lg inline-flex items-center justify-center gap-2 px-8 py-4 text-base">/);

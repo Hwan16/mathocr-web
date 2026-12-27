@@ -29,9 +29,6 @@ export const HOME_WEB_COPY = {
   primaryMobile: "사진으로 바로 변환하기",
   /** 주 버튼 바로 아래 가운데 한 줄 */
   primaryNote: `설치 없이 브라우저에서 · 가입하면 ${WEB_FREE_PROBLEM_LIMIT}문제 무료`,
-  /** 둘째 버튼 — PC 는 프로그램 다운로드, 휴대폰은 PC로 보낼 설치 링크 받기 */
-  download: "Windows 프로그램 다운로드",
-  sendToPc: "PC 프로그램 설치 링크 받기",
   /** 버튼 아래 캡션 — 부제(해설) 바로 밑 주 버튼이 웹으로 가므로, 해설은 프로그램 기능임을 분명히 한다 */
   caption: "해설 생성은 Windows 프로그램(10/11)에서 · 문제 속 그림은 크레딧 차감 없이",
 };
@@ -67,8 +64,6 @@ export const HOME_UPLOAD_COPY = {
   free: `가입하면 ${WEB_FREE_PROBLEM_LIMIT}문제 무료`,
   /** 파일을 받아 /convert 로 넘어가는 동안 */
   loading: "시험지를 읽고 있어요",
-  /** 조용한 프로그램 안내 */
-  downloadNote: "해설 생성은 Windows 프로그램에서 돼요",
 };
 
 /** 홈 #guide(웹 사용법) 문구 — 열림 홈에서만 보인다. 2026-12-27 초안 */
