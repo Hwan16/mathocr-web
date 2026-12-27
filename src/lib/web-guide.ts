@@ -16,8 +16,8 @@ export interface WebGuideVideo {
 }
 
 /**
- * 지금 영상(2026-12-27, 1분 26초). 영상 교체 시 H.264+AAC 코덱·16:9 유지, durationSeconds 도 함께 고친다.
- * 원본: 부모 저장소 tools/reels_motion/projects/261227_usage_guide_web
+ * 지금 영상(2026-12-28, 1분 26초) — 사용자가 실사이트에서 실제 시험지를 변환하며 녹화한 화면으로 만들었다. 시험지의 학교 이름은 지웠다. 영상 교체 시 H.264+AAC 코덱·16:9 유지, durationSeconds 도 함께 고친다.
+ * 원본: 부모 저장소 tools/reels_motion/projects/261228_usage_guide_web_real
  * ⚠️ 출시할 때 uploadDate 를 그 날짜로 채운다 — 그 전에는 검색엔진용 VideoObject 가 나가지 않는다.
  */
 export const WEB_GUIDE_VIDEO: WebGuideVideo | null = {
