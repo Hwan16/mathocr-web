@@ -875,7 +875,8 @@ export default function HomeClient({ webOpen, business }: { webOpen: boolean; bu
           <div className="max-w-2xl mx-auto text-center">
             <div className="text-sm font-semibold text-[var(--accent)] mb-3">다운로드</div>
             <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-4">
-              Windows PC에서 시작하세요
+              {/* 12-28: 웹 변환이 열려 있으면 휴대폰에서도 변환된다 — 여기는 'PC 프로그램도 있다'는 구역이 된다 */}
+              {webOpen ? "PC 프로그램도 있어요" : "Windows PC에서 시작하세요"}
             </h2>
 
             {/* PC 전용: 다운로드 버튼 */}
@@ -924,8 +925,9 @@ export default function HomeClient({ webOpen, business }: { webOpen: boolean; bu
                   <h3 className="font-bold text-lg">Windows PC 전용 프로그램입니다</h3>
                 </div>
                 <p className="text-zinc-600 leading-relaxed mb-5">
-                  AI MathOCR은 한글(HWP)과 연동되는 Windows 데스크톱 프로그램이라
-                  모바일에서는 설치할 수 없습니다.
+                  {webOpen
+                    ? "해설 생성까지 필요하면 Windows PC에 프로그램을 설치해 보세요. 문제 변환은 지금 이 휴대폰에서도 바로 됩니다."
+                    : "AI MathOCR은 한글(HWP)과 연동되는 Windows 데스크톱 프로그램이라 모바일에서는 설치할 수 없습니다."}
                 </p>
                 <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-4 text-sm text-zinc-700 leading-relaxed mb-5">
                   PC에서 <strong className="font-semibold text-[var(--accent)]">mathocr.ai.kr</strong>에
