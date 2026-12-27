@@ -49,8 +49,7 @@ export const HOME_UPLOAD_COPY = {
   bodyStrong: "한글 수식편집기 객체",
   bodyAfter: "로 들어가요.",
   bodySecond: "휴대폰으로 찍은 시험지 사진도 그대로 올리면 돼요.",
-  /** 올리기 칸(웹 창 안) */
-  address: "mathocr.ai.kr",
+  /** 올리기 칸 */
   dropHere: "시험지 PDF나 사진을 여기에 끌어다 놓으세요",
   dropActive: "여기에 놓으면 올라가요",
   pasteBefore: "캡처한 이미지는",

@@ -269,7 +269,7 @@ test("홈(켜짐): h1 은 하나 — 첫 화면의 '수학문제 OCR, PDF와 이
   assert.doesNotMatch(open, /회원가입하면 문제 \d+개 무료/, "열림에 닫힘의 알약 배지가 남음");
   assert.ok(!hero.includes("해설까지, AI로 한 번에."));
   assert.ok(hero.includes(HOME_UPLOAD_COPY.dropHere) && hero.includes(HOME_UPLOAD_COPY.pick));
-  assert.ok(hero.includes(HOME_UPLOAD_COPY.address));
+  assert.ok(!hero.includes("mathocr.ai.kr"), "브라우저 창 모양 틀은 없다 — 예시 그림으로 보인다(12-28 사용자)");
   assert.ok(!open.includes(HOME_UPLOAD_COPY.loading), "파일을 받기 전에는 '넘어가는 중' 문구가 없어야 한다");
   assert.ok(!hero.includes('href="/convert"'), "첫 화면은 링크가 아니라 파일 고르기다");
 });
@@ -283,11 +283,11 @@ test("홈(켜짐): 파일 입력 — 고르기는 여러 개(사진·PDF), 카�
 
 test("홈(켜짐): 손가락 기기·좁은 창 = 사진 찍기(주) → 사진·PDF 고르기 / 마우스 md 이상 = 올리기 칸 — 둘 중 하나만 보인다", () => {
   const hero = render(HeroOpen, { isLoggedIn: false, downloadGuideOpen: false });
-  // 손가락 묶음은 pointer-fine:md:hidden, 올리기 창은 hidden pointer-fine:md:block — 서로 정확히 반대다
+  // 손가락 묶음은 pointer-fine:md:hidden, 올리기 칸은 hidden pointer-fine:md:flex — 서로 정확히 반대다
   const camera = hero.indexOf(HOME_UPLOAD_COPY.camera);
   assert.ok(camera > 0 && camera < hero.indexOf(HOME_UPLOAD_COPY.pickMobile), "휴대폰 순서: 촬영 → 고르기");
   assert.match(hero, /<div class="pointer-fine:md:hidden"><button[^>]*class="btn-primary [^"]*h-14 w-full/);
-  assert.match(hero, /<div class="hidden overflow-hidden rounded-xl border [^"]*pointer-fine:md:block/);
+  assert.match(hero, /<div class="hidden min-h-[^"]* border-dashed [^"]*pointer-fine:md:flex/);
 });
 
 // 12-28 사용자 결정: 첫 화면에 프로그램 안내가 있으면 웹 변환과 헷갈린다 — 상단 메뉴 [다운로드]와 #download 구역에만 둔다

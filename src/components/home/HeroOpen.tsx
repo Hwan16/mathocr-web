@@ -1,7 +1,7 @@
 "use client";
 
 // 홈 첫 화면 — 웹 변환이 열려 있을 때(설계서 docs/HOME_UPLOAD_SPEC_2026-12-27.md §3-1). 첫 화면이 곧 '올리는 화면'이다.
-//   · 마우스 기기(md 이상): 웹 창 틀 안에 끌어 놓는 칸 하나 + [파일 고르기]. 창 어디에 끌어 놓거나 Ctrl/⌘+V 로 붙여 넣어도 받는다.
+//   · 마우스 기기(md 이상): 크게 끌어 놓는 칸 하나 + [파일 고르기](칸 어디를 눌러도 열린다). 창 어디에 끌어 놓거나 Ctrl/⌘+V 로 붙여 넣어도 받는다.
 //   · 손가락 기기·좁은 창: [시험지 사진 찍기] → [사진·PDF 고르기].
 //   · PC 프로그램 안내(다운로드 버튼·설치 링크 보내기)는 여기 두지 않는다 — 웹 변환과 헷갈린다(2026-12-28 사용자 결정). 상단 메뉴 [다운로드]와 아래 #download 구역에 있다.
 // 파일을 고르는 것만으로 AI 인식·변환이 불리거나 크레딧이 빠지는 일은 없다 — 홈은 파일을 읽지도 않고 메모리에 맡긴 채 /convert 로 넘어갈 뿐이다.
@@ -86,7 +86,7 @@ export default function HeroOpen({ isLoggedIn, accountId = null, downloadGuideOp
     <section className="border-b border-zinc-200 bg-gradient-to-b from-[var(--accent-soft)] to-white">
       <div className="max-w-screen-2xl mx-auto px-6 lg:px-12 pt-9 pb-10 lg:pt-12 lg:pb-16">
         {/* 두 덩어리: 제목·보라 한 줄·본문(왼쪽) · 올리기(오른쪽). 좁은 폭에서는 이 순서로 쌓인다 */}
-        <div className="grid items-center gap-6 lg:grid-cols-[5fr_7fr] lg:gap-x-14">
+        <div className="grid items-center gap-6 lg:grid-cols-[2fr_3fr] lg:gap-x-14">
           <div>
             {/* 1024~1279px 은 왼쪽 칸이 좁아 제목이 네 줄로 깨지지 않게 한 단계 작게 */}
             <h1 className="mb-3 text-[32px] font-bold leading-[1.22] tracking-tight lg:mb-5 lg:text-[2.5rem] lg:leading-[1.2] xl:text-[3.2rem] xl:leading-[1.18]">
@@ -108,46 +108,35 @@ export default function HeroOpen({ isLoggedIn, accountId = null, downloadGuideOp
           </div>
 
           <div className="min-w-0">
-            {/* 마우스 기기 — 웹 창 틀 안에 끌어 놓는 칸 하나(전/후 그림은 두지 않는다: 올리는 칸이 주인공) */}
+            {/* 마우스 기기 — 끌어 놓는 칸 하나. 브라우저 창 모양 틀은 두지 않는다: '예시 그림'으로 보여 여기서 바로 되는 줄 모른다(2026-12-28 사용자).
+                칸 어디를 눌러도 파일 고르기가 열린다. 키보드·화면 낭독기는 안의 버튼을 쓰고, 버튼을 누른 클릭도 칸으로 올라와 한 번만 열린다 */}
             <div
-              className={`hidden overflow-hidden rounded-xl border bg-white shadow-[0_24px_64px_-16px_rgba(24,24,27,0.18)] pointer-fine:md:block ${
-                dragging ? "border-[var(--accent)]" : "border-zinc-300"
-              }`}
+              onClick={() => {
+                if (!moving) pickRef.current?.click();
+              }}
+              onPointerEnter={prefetch}
+              className={`hidden min-h-[clamp(400px,58vh,560px)] flex-col items-center justify-center rounded-2xl border-2 border-dashed px-8 py-12 text-center shadow-[0_24px_64px_-24px_rgba(124,58,237,0.28)] transition-colors pointer-fine:md:flex ${
+                moving ? "cursor-default" : "cursor-pointer"
+              } ${dragging ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[#a78bfa] bg-white hover:border-[var(--accent)]"}`}
             >
-              <div className="flex h-10 items-center border-b border-zinc-200 bg-zinc-100 px-4">
-                <span className="mx-auto flex h-6 w-[260px] max-w-full items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-600">
-                  <img src="/mathocr-icon.png" alt="" width={13} height={13} />
-                  {C.address}
-                </span>
-              </div>
-              <div className="p-5">
-                <div
-                  className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors ${
-                    dragging ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[#c4b5fd] bg-[var(--accent-soft)]/60"
-                  }`}
-                >
-                  <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[var(--accent-border)] bg-white text-[var(--accent)]">
-                    <UploadIcon size={24} />
-                  </span>
-                  <p className="mt-5 text-[20px] font-semibold leading-7 text-zinc-900">{dragging ? C.dropActive : C.dropHere}</p>
-                  <p className="mt-1.5 text-sm text-zinc-600">
-                    {C.pasteBefore} <Key>{pasteKey}</Key> + <Key>V</Key> {C.pasteAfter}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={moving}
-                    onClick={() => pickRef.current?.click()}
-                    onPointerEnter={prefetch}
-                    onFocus={prefetch}
-                    className="btn-primary btn-lift mt-6 inline-flex h-14 items-center justify-center rounded-lg px-10 text-[17px] disabled:cursor-not-allowed disabled:bg-zinc-200! disabled:text-zinc-600!"
-                  >
-                    {C.pick}
-                  </button>
-                </div>
-              </div>
+              <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
+                <UploadIcon size={32} />
+              </span>
+              <p className="mt-6 break-keep text-[22px] font-semibold leading-8 text-zinc-900 xl:text-[26px] xl:leading-9">{dragging ? C.dropActive : C.dropHere}</p>
+              <p className="mt-2 text-[15px] text-zinc-600">
+                {C.pasteBefore} <Key>{pasteKey}</Key> + <Key>V</Key> {C.pasteAfter}
+              </p>
+              <button
+                type="button"
+                disabled={moving}
+                onFocus={prefetch}
+                className="btn-primary btn-lift mt-8 inline-flex h-16 items-center justify-center rounded-lg px-14 text-lg disabled:cursor-not-allowed disabled:bg-zinc-200! disabled:text-zinc-600!"
+              >
+                {C.pick}
+              </button>
             </div>
 
-            {/* 손가락 기기·좁은 창 — 창 틀 없이 버튼 둘 */}
+            {/* 손가락 기기·좁은 창 — 버튼 둘 */}
             <div className="pointer-fine:md:hidden">
               <button
                 type="button"
