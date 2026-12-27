@@ -478,7 +478,7 @@ test("홈(켜짐): 프로그램 창 그림은 첫 화면이 아니라 다운로�
   assert.equal(link?.[1], DOWNLOAD_GUIDE_LINK);
 });
 
-test("홈 서버: 켜짐·꺼짐의 차이는 배너·상단 메뉴·첫 화면·사용법·다운로드 덧붙임·FAQ 뿐 — 나머지는 글자 하나까지 같다", async () => {
+test("홈 서버: 켜짐·꺼짐의 차이는 배너·상단 메뉴·첫 화면·사용법·다운로드 덧붙임·FAQ·해설과 문제 수 문장뿐 — 나머지는 글자 하나까지 같다", async () => {
   const open = await openHtml();
   const closed = await closedHtml();
   const cut = (html: string, part: string, name: string) => {
@@ -502,6 +502,21 @@ test("홈 서버: 켜짐·꺼짐의 차이는 배너·상단 메뉴·첫 화면�
   openRest = cut(openRest, linkParagraph, "링크").replace("[링크]", "");
   const mockBlock = openRest.match(/<div class="hidden sm:block min-w-0 max-w-4xl mx-auto mt-14">[\s\S]*?<\/div>(?=<\/div><\/section>)/)?.[0] ?? "";
   openRest = cut(openRest, mockBlock, "그림").replace("[그림]", "");
+  // 12-28: 해설은 프로그램에만, 문제 수는 웹 30·프로그램 50 — 켜짐에서만 달라지는 문장(켜짐 글 → 꺼짐 글). 이 밖의 글이 달라지면 실패한다.
+  const { WEB_MAX_PROBLEMS } = await import("../../lib/web-convert/limits.ts");
+  const swaps: Array<[string, string]> = [
+    ["Windows 프로그램에서 문제별 해설까지 함께", "해설 PDF가 없어도 문제별 해설까지 함께"],
+    ['<p class="-mt-1 mb-4 text-sm font-semibold text-[#D9F99D]">해설 생성은 Windows 프로그램에서 쓸 수 있습니다.</p>', ""],
+    ["해설지가 없는 시험지도 괜찮습니다. 프로그램 우측 목록의", "해설지가 없는 시험지도 괜찮습니다. 우측 목록의"],
+    ["여러 페이지도 한 번에</h3>", "한 번에 최대 50문제</h3>"],
+    [`한 번에 변환합니다. 웹은 최대 ${WEB_MAX_PROBLEMS}문제, Windows 프로그램은 최대 50문제까지입니다. 진행률이`, "한 번에 최대 50문제까지 변환합니다. 진행률이"],
+    ["Windows 프로그램에서는 해설 PDF가 있으면", "해설 PDF가 있으면"],
+  ];
+  for (const [openText, closedText] of swaps) {
+    assert.equal(count(openRest, openText), 1, `켜짐에 한 번만: ${openText}`);
+    assert.equal(count(closedRest, openText), 0, `꺼짐에 새어 나옴: ${openText}`);
+    openRest = openRest.replace(openText, () => closedText);
+  }
   assert.equal(openRest, closedRest);
 });
 
@@ -626,6 +641,8 @@ test("FAQ: 진짜 FAQS — 열림은 webA 만 바뀌고, 닫힘은 웹 질문이
 // B1(12-26): '한글(HWP) 프로그램이 꼭 필요한가요?' 는 웹 변환이 열렸을 때만 웹 얘기까지 담은 답(webA)을 쓴다 —
 // 바로 위 웹 변환 FAQ('설치 없이 웹에서도…')와 엇갈리지 않게. 닫혀 있으면 지금 문장 그대로다.
 const HWP_Q = "한글(HWP) 프로그램이 꼭 필요한가요?";
+const DIFFERENCE_Q = "다른 수학문제 OCR 서비스와 무엇이 다른가요?";
+const COUNT_Q = "한 번에 변환 가능한 문제 개수가 정해져 있나요?";
 const hwpAnswer = (list: ReadonlyArray<{ q: string; a: string }>) => list.find((item) => item.q === HWP_Q)?.a ?? "";
 const PC_ONLY_ANSWER =
   "네. 변환 결과를 한글 수식편집기 객체로 만들기 위해 PC에 정품 한글(한컴오피스, 2014 이상 권장)이 설치되어 있어야 합니다. 한글 뷰어(무료)로는 변환되지 않습니다.";
@@ -657,9 +674,9 @@ test("FAQ(B1): 답만 바뀐다 — 질문·그룹·순서는 웹 항목을 빼�
   assert.equal(open.length, closed.length + WEB_ONLY_FAQ_QUESTIONS.length);
   const openWithoutWeb = open.filter((item) => !WEB_ONLY_FAQ_QUESTIONS.includes(item.q));
   assert.deepEqual(openWithoutWeb.map((item) => [item.q, item.group]), closed.map((item) => [item.q, item.group]));
-  // 바뀌는 답은 이 한 항목뿐
+  // 바뀌는 답은 이 세 항목뿐(12-28: 해설·문제 수를 프로그램과 웹으로 나눠 적은 두 항목 추가)
   const changed = openWithoutWeb.filter((item, i) => item.a !== closed[i].a).map((item) => item.q);
-  assert.deepEqual(changed, [HWP_Q]);
+  assert.deepEqual(changed, [DIFFERENCE_Q, HWP_Q, COUNT_Q]);
   assert.equal(JSON.stringify(FAQS), before);
 });
 
@@ -672,6 +689,24 @@ test("FAQ(B1): 구조화 데이터(JSON-LD)도 화면과 같은 답을 싣는다
   assert.equal(answerIn(faqsForHome(FAQS, false)), PC_ONLY_ANSWER);
   assert.equal(answerIn(faqsForHome(FAQS, true)), hwpAnswer(faqsForHome(FAQS, true)));
   assert.match(answerIn(faqsForHome(FAQS, true)), /웹에서 변환할 때는/);
+});
+
+// 12-28: 웹은 한 번에 30문제이고 해설이 없다 — 웹이 열려 있는데 '50문제'·해설을 구분 없이 적으면 웹에서도 되는 줄 안다.
+test("홈(12-28): 웹이 열려 있으면 해설은 Windows 프로그램, 문제 수는 웹·프로그램을 나눠 적는다 — 닫힘은 예전 글 그대로", async () => {
+  const { WEB_MAX_PROBLEMS } = await import("../../lib/web-convert/limits.ts");
+  const answer = (webOpen: boolean, q: string) => faqsForHome(FAQS, webOpen).find((item) => item.q === q)?.a ?? "";
+  assert.ok(answer(true, COUNT_Q).includes(`웹에서는 한 번에 최대 ${WEB_MAX_PROBLEMS}문제, Windows 프로그램에서는 최대 50문제`));
+  assert.match(answer(true, COUNT_Q), /Windows 프로그램에서는 각 문제에 연결된 해설도/);
+  assert.match(answer(true, DIFFERENCE_Q), /Windows 프로그램에서 해설 생성을 켜면/);
+  assert.match(answer(false, COUNT_Q), /^네\. 한 번에 최대 50문제까지/);
+  assert.doesNotMatch(answer(false, DIFFERENCE_Q), /Windows 프로그램/);
+
+  const open = await openHtml();
+  const card = open.slice(open.indexOf('id="ai-solution"'), open.indexOf('id="file-box"'));
+  assert.match(card, /해설 생성은 Windows 프로그램에서 쓸 수 있습니다\.<\/p>/);
+  assert.match(open, new RegExp(`웹은 최대 ${WEB_MAX_PROBLEMS}문제, Windows 프로그램은 최대 50문제까지입니다`));
+  assert.match(open, /Windows 프로그램에서는 해설 PDF가 있으면/);
+  assert.doesNotMatch(open, /한 번에 최대 50문제/, "열림 홈에 웹·프로그램을 나누지 않은 '50문제'가 남았다");
 });
 
 test("FAQ: 원본 목록을 건드리지 않는다", () => {

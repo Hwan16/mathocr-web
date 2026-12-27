@@ -380,7 +380,7 @@ export default function MathExamToHwpPage() {
             ))}
           </ul>
           <p className="text-[13.5px] text-blue-200/75 mt-5">
-            문제당 {UNIT.min}~{UNIT.max}원(요금제별) · 한 번에 최대 50문제 · Windows + 정품 한글(2014 이상 권장) 필요
+            문제당 {UNIT.min}~{UNIT.max}원(요금제별) · PC 프로그램은 한 번에 최대 50문제, Windows + 정품 한글(2014 이상 권장) 필요
           </p>
         </EndBand>
       </article>

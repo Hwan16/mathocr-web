@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { trackEvent } from "@/lib/analytics";
 import { FAQS } from "@/lib/faqs";
+import { WEB_MAX_PROBLEMS } from "@/lib/web-convert/limits";
 import { faqsForHome } from "@/lib/home-faq";
 import { FaqStructuredData } from "./structured-data";
 import { PLANS, SIGNUP_FREE_CREDITS, SIGNUP_FREE_VALIDITY_DAYS, CREDIT_RULE, AI_SOLUTION_RULE, creditsAsProblems } from "@/lib/plans";
@@ -217,7 +218,7 @@ export default function HomeClient({ webOpen, business }: { webOpen: boolean; bu
                 2026-10-12: 완성된 시험지 폐기(D-042)로 10-09 구성으로 되돌림, 해설 칸은 'AI' 없이(D-043) */}
             {[
               ["수식편집기 객체", "이미지가 아닌 편집 가능한 한글 수식", false],
-              ["💡 해설 생성", "해설 PDF가 없어도 문제별 해설까지 함께", true],
+              ["💡 해설 생성", webOpen ? "Windows 프로그램에서 문제별 해설까지 함께" : "해설 PDF가 없어도 문제별 해설까지 함께", true],
               ["그림은 무료", "문제 속 그래프·도형은 크레딧 차감 없이", false],
               ["AI 교차 검증", "프론티어 AI가 인식부터 구조까지 검증", false],
             ].map(([title, desc, isNew]) => (
@@ -271,8 +272,16 @@ export default function HomeClient({ webOpen, business }: { webOpen: boolean; bu
                   <br />
                   <span className="text-[#D9F99D]">해설까지 한 번에</span>
                 </h3>
+                {/* 2026-12-28: 웹 변환에는 아직 해설이 없다 — 웹이 열려 있을 때만 어디서 되는지 제목 바로 아래에 적는다. 웹에도 해설을 넣는 날 'Windows 프로그램에서' 문장들을 함께 고친다(닫힘 홈은 글자 그대로) */}
+                {webOpen && (
+                  <p className="-mt-1 mb-4 text-sm font-semibold text-[#D9F99D]">
+                    해설 생성은 Windows 프로그램에서 쓸 수 있습니다.
+                  </p>
+                )}
                 <p className="text-violet-200 leading-relaxed mb-4">
-                  해설지가 없는 시험지도 괜찮습니다. 우측 목록의{" "}
+                  {webOpen
+                    ? "해설지가 없는 시험지도 괜찮습니다. 프로그램 우측 목록의"
+                    : "해설지가 없는 시험지도 괜찮습니다. 우측 목록의"}{" "}
                   <strong className="text-white font-semibold">[💡] 칸을 체크</strong>하면 변환할 때 그 문제의 풀이를
                   모의고사 해설처럼 담백하게 써서{" "}
                   <strong className="text-white font-semibold">정답·해설에 함께</strong> 넣습니다.
@@ -445,12 +454,15 @@ export default function HomeClient({ webOpen, business }: { webOpen: boolean; bu
               },
               {
                 // 영역 지정 카드는 위 자동 인식 카드·첫 화면 "그림은 무료"와 겹쳐 뺐다(2026-10-09). 대신 분량·속도 안내.
-                title: "한 번에 최대 50문제",
-                desc: "시험지 한 장이든 여러 페이지 PDF든 한 번에 최대 50문제까지 변환합니다. 진행률이 실시간으로 보이고, 인식에 실패한 문제는 크레딧이 자동으로 돌아옵니다.",
+                // 2026-12-28: 웹은 한 번에 30문제(WEB_MAX_PROBLEMS) — 웹이 열려 있으면 둘을 나눠 적는다.
+                title: webOpen ? "여러 페이지도 한 번에" : "한 번에 최대 50문제",
+                desc: webOpen
+                  ? `시험지 한 장이든 여러 페이지 PDF든 한 번에 변환합니다. 웹은 최대 ${WEB_MAX_PROBLEMS}문제, Windows 프로그램은 최대 50문제까지입니다. 진행률이 실시간으로 보이고, 인식에 실패한 문제는 크레딧이 자동으로 돌아옵니다.`
+                  : "시험지 한 장이든 여러 페이지 PDF든 한 번에 최대 50문제까지 변환합니다. 진행률이 실시간으로 보이고, 인식에 실패한 문제는 크레딧이 자동으로 돌아옵니다.",
               },
               {
                 title: "문제뿐 아니라 해설·정답까지",
-                desc: "해설 PDF가 있으면 해설 영역을 지정해 정답과 풀이 과정을 함께 변환하고, 없으면 해설 생성을 켜서 문제별 해설을 만들어 넣을 수 있습니다. 정답과 해설은 미주로 문제와 자동 연결돼 시험지와 해설지가 한 번에 완성됩니다.",
+                desc: `${webOpen ? "Windows 프로그램에서는 " : ""}해설 PDF가 있으면 해설 영역을 지정해 정답과 풀이 과정을 함께 변환하고, 없으면 해설 생성을 켜서 문제별 해설을 만들어 넣을 수 있습니다. 정답과 해설은 미주로 문제와 자동 연결돼 시험지와 해설지가 한 번에 완성됩니다.`,
               },
               {
                 title: "진짜 한글 수식편집기 객체",
