@@ -1,6 +1,6 @@
 "use client";
 
-// 홈 #guide — 웹 사용법(웹 변환이 열려 있을 때만, 첫 화면 바로 아래. 설계서 §3-2).
+// 홈 #guide — 웹 사용법(웹 변환이 열려 있을 때만, 첫 화면·4가지 장점 띠 바로 아래. 설계서 §3-2).
 // 큰 화면 그림과 짧은 글을 좌우로 번갈아 놓는다(옛 #guide 와 같은 방식 — 사용자가 작은 그림을 싫어한다). 그림은 실사이트에서 실제 시험지를 변환하며 녹화한 화면이다(2026-12-28).
 // 영상(WEB_GUIDE_VIDEO)은 누르기 전에는 내려받지 않는다(preload="none" — 첫 화면 그림만). null 이면 영상 틀 자체를 그리지 않는다(빈 상자·'준비 중' 금지).
 // 옛 #guide(Windows 프로그램 사용법)는 /help/program-guide 로 갔고, 이미 보낸 메일의 /#guide 링크로 온 사람을 위해 맨 아래에 조용한 링크를 둔다.
@@ -16,7 +16,7 @@ export default function WebGuide() {
   const video = WEB_GUIDE_VIDEO;
 
   return (
-    <section id="guide" className="py-20 lg:py-28 bg-zinc-50 border-y border-zinc-200">
+    <section id="guide" className="py-20 lg:py-28 bg-zinc-50 border-b border-zinc-200">
       <div className="max-w-screen-2xl mx-auto px-6 lg:px-12">
         <div className="max-w-3xl mb-14">
           <div className="text-sm font-semibold text-[var(--accent)] mb-3">사용법</div>

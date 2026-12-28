@@ -3,7 +3,7 @@
 // 원칙(사용자 결정 12-17 · 12-27, docs/HOME_UPLOAD_SPEC_2026-12-27.md):
 //   · 꺼져 있으면 홈은 '올리는 화면' 작업 직전(85313d5) 그대로다 — **전체 HTML 이 글자 하나까지 같다**(closed-home.golden.html).
 //     로그인 상태의 히어로 버튼만 옛 홈(99a20d2) 조각(home-entry.golden.json)으로 따로 잠근다(서버 HTML 은 로그아웃 모습이라).
-//   · 켜져 있으면 첫 화면이 '올리는 화면'(HeroOpen)이고, 그 아래 웹 사용법(WebGuide)이 오며, 프로그램 사용법은 /help/program-guide 로 옮겨 간다.
+//   · 켜져 있으면 첫 화면이 '올리는 화면'(HeroOpen)이고, 4가지 장점 띠 아래에 웹 사용법(WebGuide)이 오며, 프로그램 사용법은 /help/program-guide 로 옮겨 간다.
 //     그 밖의 구역은 꺼짐과 글자 하나까지 같다.
 // 기준 파일은 손으로 고치지 않는다(test-support/make-golden.mjs · make-closed-home-golden.mjs).
 // 눌렀을 때 나가는 GA 이벤트는 HTML 에 안 남으니 따로 눌러 보거나(HomeEntry) 소스의 호출을 확인한다(상태를 가진 HeroOpen).
@@ -310,12 +310,26 @@ test("홈(켜짐): '가입하면 N문제 무료'는 로그아웃일 때만", () 
   assert.doesNotMatch(logged, /가입하면 \d+문제 무료/);
 });
 
-test("홈(켜짐): 웹 사용법(#guide)은 첫 화면 바로 아래, 해설 배너보다 앞 — 영상 하나·4단계·그림 4장", async () => {
+test("홈(켜짐): 첫 화면 → 4가지 장점 → 웹 사용법(#guide) → 기능 순서(12-28 사용자 결정)", async () => {
+  const open = await openHtml();
+  const afterHero = open.slice(open.indexOf(heroOf(open)) + heroOf(open).length);
+  const benefits = afterHero.slice(0, afterHero.indexOf("</section>") + "</section>".length);
+  assert.match(benefits, /^<section /);
+  let at = -1;
+  for (const title of ["수식편집기 객체", "해설 생성", "그림은 무료", "AI 교차 검증"]) {
+    const next = benefits.indexOf(title);
+    assert.ok(next > at, `첫 화면 바로 아래 장점 띠에 순서대로 있어야 한다: ${title}`);
+    at = next;
+  }
+  const guide = sectionById(open, "guide");
+  assert.ok(afterHero.startsWith(benefits + guide), "장점 띠 바로 다음이 웹 사용법");
+  assert.ok(afterHero.startsWith('<section id="features"', benefits.length + guide.length), "웹 사용법 바로 다음이 기능");
+});
+
+test("홈(켜짐): 웹 사용법(#guide) — 영상 하나·4단계·그림 4장", async () => {
   const open = await openHtml();
   assert.equal(count(open, 'id="guide"'), 1);
   const guide = sectionById(open, "guide");
-  const hero = heroOf(open);
-  assert.equal(open.indexOf(guide), open.indexOf(hero) + hero.length, "첫 화면 바로 다음이어야 한다");
   assert.deepEqual([...guide.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((m) => m[1]), WEB_GUIDE_COPY.steps.map((s) => s.title));
   const images = [...guide.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
   assert.equal(images.length, 4);
@@ -494,7 +508,7 @@ test("홈 서버: 켜짐·꺼짐의 차이는 배너·상단 메뉴·첫 화면�
     out = cut(out, sectionById(out, "faq"), "FAQ");
     return out;
   };
-  // 사용법: 켜짐은 첫 화면 바로 뒤의 #guide, 꺼짐은 기능 뒤의 #guide — 둘 다 빼면 같은 자리 흔적만 남는다
+  // 사용법: 켜짐은 장점 띠 바로 뒤의 #guide, 꺼짐은 기능 뒤의 #guide — 둘 다 빼면 같은 자리 흔적만 남는다
   let openRest = fold(open, true);
   openRest = openRest.replace(sectionById(openRest, "guide"), "");
   let closedRest = fold(closed, false);

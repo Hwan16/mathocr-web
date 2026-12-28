@@ -15,7 +15,6 @@ import RealSolutionShowcase from "@/components/RealSolutionShowcase";
 import FileBoxShowcase from "@/components/FileBoxShowcase";
 import FolderIcon from "@/components/FolderIcon";
 import RevealPair from "@/components/RevealPair";
-import AiSolutionPromoBanner from "@/components/AiSolutionPromoBanner";
 import AnnouncementBar from "@/components/AnnouncementBar";
 import Changelog from "@/components/Changelog";
 import DownloadGuideModal from "@/components/DownloadGuideModal";
@@ -204,13 +203,7 @@ export default function HomeClient({ webOpen, business }: { webOpen: boolean; bu
       </section>
       )}
 
-      {/* ── 웹 사용법(웹 변환이 열려 있을 때만) — 첫 화면 바로 아래, 해설 기념가 배너보다 앞 ── */}
-      {webOpen && <WebGuide />}
-
-      {/* ── 해설 생성 출시 기념가 배너 (D-040 — 기념가가 꺼지면 사라짐) ── */}
-      <AiSolutionPromoBanner />
-
-      {/* ── 핵심 사실 스트립 ── */}
+      {/* ── 핵심 사실 스트립 — 첫 화면 바로 아래(2026-12-28 사용자: 해설 기념가 배너는 아래 #ai-solution 카드와 겹쳐 빼고, 4가지 장점을 원래 자리로) ── */}
       <section className="border-b border-zinc-200">
         <div className="max-w-screen-2xl mx-auto px-6 lg:px-12 py-10">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
@@ -237,6 +230,9 @@ export default function HomeClient({ webOpen, business }: { webOpen: boolean; bu
           </div>
         </div>
       </section>
+
+      {/* ── 웹 사용법(웹 변환이 열려 있을 때만) — 4가지 장점 바로 아래 ── */}
+      {webOpen && <WebGuide />}
 
       {/* ── 기능 ── */}
       <section id="features" className="py-20 lg:py-28">
