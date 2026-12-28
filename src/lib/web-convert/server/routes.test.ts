@@ -32,6 +32,7 @@ import {
 } from "./test-support/world.ts";
 import { PROBLEM_PROMPT_APP_ORIGINAL, PROBLEM_PROMPT_SONNET_5_5 } from "../../ocr-prompts.ts";
 import {
+  WEB_FREE_LIMIT_OFF as LIMIT_OFF,
   WEB_FREE_PROBLEM_LIMIT as FREE,
   WEB_IP_PROBLEMS_PER_DAY as IP_PER_DAY,
   WEB_MAX_PROBLEMS as MAX_RUN,
@@ -192,7 +193,7 @@ describe("start", () => {
       conversion_id: first.body.conversion_id,
       remaining_credits: 12,
       paid: false,
-      web_free_remaining: FREE - 3,
+      web_free_remaining: 12, // 비결제의 칸은 남은 크레딧(15 − 3)
       max_attempts: 3,
     });
     assert.deepEqual(profileOf(userId), { ...profileOf(userId), credits: 12, web_free_used: 3 });
@@ -228,55 +229,43 @@ describe("start", () => {
     assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 1);
   });
 
-  test("B2: 무료 누적 10문제를 넘는 시작은 402 web_free_limit(남은 수 포함), 차감·카운터 없음", async () => {
+  // ── 2026-12-28: 웹 무료 누적 한도를 없애고 크레딧에서만 뺀다(web_free_used 는 DB 가 기록만 한다) ──
+  const getMe = () => invoke(meGET, request("/api/web-convert/me", undefined, {}, "GET"));
+
+  test("웹 무료 누적 한도는 없다 — 이미 8개를 쓴 비결제 계정도 크레딧이 있으면 3문제가 200, 사용 수는 계속 기록한다", async () => {
     const userId = signIn(seedUser({ webFreeUsed: FREE - 2 }));
     const res = await start({ count: 3 });
-    assert.equal(res.status, 402);
-    assert.equal(res.body.code, "web_free_limit");
-    assert.equal(res.body.remaining, 2);
-    assert.equal(profileOf(userId).credits, 15);
-    assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 0);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.remaining_credits, 12);
+    assert.equal(res.body.web_free_remaining, 12, "남은 크레딧 12 — DB 가 준 (무제한 − 사용) 값이 새지 않는다");
+    assert.equal(profileOf(userId).credits, 12);
+    assert.equal(profileOf(userId).web_free_used, FREE + 1, "10을 넘겨도 기록한다");
+    assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 3);
   });
 
-  test("웹 무료 10문제를 한 번에 다 쓸 수 있다(10문제 200, 남은 0) — 11번째는 크레딧이 충분해도 402 web_free_limit(남은 10)", async () => {
-    const user = signIn(seedUser({ credits: 40 }));
-    const tooMany = await start({ count: 11 });
-    assert.equal(tooMany.status, 402);
-    assert.equal(tooMany.body.code, "web_free_limit");
-    assert.equal(tooMany.body.remaining, 10);
-    assert.equal(profileOf(user).web_free_used, 0);
-    assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 0, "거절한 시작은 IP 문제 수를 올리지 않는다");
-
-    const all = await start({ count: 10 });
-    assert.equal(all.status, 200, JSON.stringify(all.body));
-    assert.equal(all.body.web_free_remaining, 0);
-    assert.equal(all.body.remaining_credits, 30);
-    assert.equal(profileOf(user).web_free_used, 10);
-    // 더 시작하면 크레딧이 남아 있어도 웹 무료는 끝
-    const after = await start({ count: 1 });
-    assert.equal(after.status, 402);
-    assert.equal(after.body.remaining, 0);
-  });
-
-  // ── 가입 15 → 10(D-071) 경계: 전환 전 가입자(15크레딧)·새 가입자(10크레딧)·옛 누적 사용(12) ──
-  const getMe = () => invoke(meGET, request("/api/web-convert/me", undefined, {}, "GET"));
-  test("비결제 15크레딧(전환 전 가입자): 웹은 10까지 — 11문제는 402(웹 무료 이유), 10문제를 다 쓰면 크레딧 5가 남고 다음 시작도 웹 무료 402", async () => {
+  test("비결제 15크레딧(전환 전 가입자): 10문제 + 5문제로 웹에서 전부 쓴다 — 그다음 시작은 402 insufficient_credits(차감은 고른 수만큼 한 번씩)", async () => {
     const userId = signIn(seedUser({ credits: 15 }));
-    const over = await start({ count: 11 });
-    assert.deepEqual([over.status, over.body.code, over.body.remaining], [402, "web_free_limit", 10]);
-    assert.equal(profileOf(userId).credits, 15, "거절은 차감하지 않는다");
-
-    const all = await start({ count: 10 });
-    assert.equal(all.status, 200, JSON.stringify(all.body));
-    assert.equal(all.body.web_free_remaining, 0);
-    assert.equal(all.body.remaining_credits, 5, "남은 5는 프로그램에서 쓴다");
-
+    const first = await start({ count: 10 });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.deepEqual([first.body.remaining_credits, first.body.web_free_remaining], [5, 5]);
+    const second = await start({ count: 5 });
+    assert.equal(second.status, 200, JSON.stringify(second.body));
+    assert.deepEqual([second.body.remaining_credits, second.body.web_free_remaining], [0, 0]);
+    assert.equal(profileOf(userId).web_free_used, 15);
     const next = await start({ count: 1 });
-    assert.deepEqual([next.status, next.body.code, next.body.remaining], [402, "web_free_limit", 0]);
-    assert.equal(profileOf(userId).credits, 5);
+    assert.deepEqual([next.status, next.body.code, next.body.credits, next.body.required], [402, "insufficient_credits", 0, 1]);
+    assert.equal(profileOf(userId).credits, 0);
   });
 
-  test("비결제 10크레딧(새 가입자): 웹에서 10까지 다 쓸 수 있고, 다 쓰면 크레딧 0(요금제 안내 경로)", async () => {
+  test("비결제 15크레딧은 한 번에 15문제도 된다(10을 넘는 시작)", async () => {
+    const userId = signIn(seedUser({ credits: 15 }));
+    const res = await start({ count: 15 });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual([res.body.remaining_credits, res.body.web_free_remaining], [0, 0]);
+    assert.equal(profileOf(userId).credits, 0);
+  });
+
+  test("비결제 10크레딧(새 가입자): 웹에서 10까지 다 쓰면 크레딧 0(요금제 안내 경로)", async () => {
     const userId = signIn(seedUser({ credits: 10 }));
     const all = await start({ count: 10 });
     assert.equal(all.status, 200, JSON.stringify(all.body));
@@ -284,19 +273,47 @@ describe("start", () => {
     assert.equal(all.body.remaining_credits, 0);
     assert.equal(profileOf(userId).web_free_used, 10);
     const next = await start({ count: 1 });
-    assert.deepEqual([next.status, next.body.code, next.body.remaining], [402, "web_free_limit", 0]);
+    assert.deepEqual([next.status, next.body.code], [402, "insufficient_credits"]);
   });
 
-  test("전환 전에 웹을 12개 쓴 계정(시험 환경): 남은 수는 음수가 아니라 0 — 시작 거절·me 응답 모두", async () => {
+  test("전환 전에 웹을 12개 쓴 계정(시험 환경): 크레딧 3은 그대로 웹에서 쓸 수 있고, me 는 크레딧 기준으로 말한다", async () => {
     const userId = signIn(seedUser({ webFreeUsed: 12, credits: 3 }));
+    const before = await getMe();
+    assert.equal(before.status, 200);
+    assert.deepEqual([before.body.web_free_limit, before.body.web_free_remaining], [10, 3]);
     const res = await start({ count: 1 });
-    assert.deepEqual([res.status, res.body.code, res.body.remaining], [402, "web_free_limit", 0]);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.web_free_remaining, 2);
+    assert.equal(profileOf(userId).web_free_used, 13);
+    assert.equal(profileOf(userId).credits, 2);
+  });
+
+  test("web_free_remaining 은 15를 넘지 않는다 — me·start(재생 포함)·finish 모두(크레딧 500·200짜리 계정)", async () => {
+    const userId = signIn(seedUser({ credits: 500, webFreeUsed: 40 }));
     const me = await getMe();
-    assert.equal(me.status, 200);
-    assert.equal(me.body.web_free_remaining, 0);
-    assert.equal(me.body.web_free_limit, 10);
-    assert.equal(profileOf(userId).web_free_used, 12, "이미 쓴 수는 고치지 않는다");
-    assert.equal(profileOf(userId).credits, 3);
+    assert.deepEqual([me.body.web_free_limit, me.body.web_free_remaining], [10, null]);
+    const requestId = randomUUID();
+    const first = await start({ count: 2, requestId });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.equal(first.body.web_free_remaining, null);
+    const replay = await start({ count: 2, requestId });
+    assert.equal(replay.body.replayed, true);
+    assert.equal(replay.body.web_free_remaining, null);
+    const done = await finish(first.body.conversion_id as string, "cancel");
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.equal(done.body.web_free_remaining, null);
+    assert.equal(profileOf(userId).credits, 500);
+  });
+
+  test("전액 환불된 결제(refunded)만 있는 계정은 me·start 에서 비결제로 다룬다 — 무료 칸이 나오고 하루 상한(IP)도 비결제대로 센다", async () => {
+    const userId = signIn(seedUser({ credits: 12 }));
+    world().db.tables.payments.push({ id: randomUUID(), user_id: userId, status: "refunded", amount: 9900 });
+    const me = await getMe();
+    assert.deepEqual([me.body.paid, me.body.web_free_limit, me.body.web_free_remaining], [false, 15, 12]);
+    const res = await start({ count: 2 });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual([res.body.paid, res.body.web_free_remaining], [false, 10]);
+    assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 2, "비결제 계정만 세는 IP 하루 문제 수");
   });
 
   test("결제 회원은 바뀐 것이 없다 — 웹 무료 한도 없이 30문제까지, 남은 무료 수는 null", async () => {
@@ -309,7 +326,7 @@ describe("start", () => {
     assert.equal(profileOf(userId).credits, 10);
   });
 
-  test("한 번에 30문제까지(결제 회원): 30문제 200, 31문제 400 bad_body — 서버가 DB 함수에 p_max_problems 30·p_free_limit 10 을 넘긴다", async () => {
+  test("한 번에 30문제까지(결제 회원): 30문제 200, 31문제 400 bad_body — 서버가 DB 함수에 p_max_problems 30·p_free_limit 1,000,000(무료 한도 끔)을 넘긴다", async () => {
     signIn(seedUser({ paid: true, credits: 100 }));
     assert.equal((await start({ count: 31 })).body.code, "bad_body");
     assert.equal(rpcNames().length, 0, "31문제는 DB 함수까지 가지 않는다");
@@ -318,13 +335,21 @@ describe("start", () => {
     assert.equal(ok.body.remaining_credits, 70);
     const call = world().db.rpcCalls.filter((c) => c.name === "start_web_conversion").at(-1);
     assert.equal(call?.args.p_max_problems, 30);
-    assert.equal(call?.args.p_free_limit, 10);
+    assert.equal(call?.args.p_free_limit, LIMIT_OFF);
     assert.equal(call?.args.p_problem_count, 30);
   });
 
-  test("한도 숫자 고정: 웹 무료 10·한 번 30·IP 하루 30·계정 하루 30·IP 계정 3 — 바꿀 때는 화면 문구·약관 예고문도 함께 본다", () => {
+  test("한도 숫자 고정: 무료 칸 10·한 번 30·IP 하루 30·계정 하루 30·IP 계정 3 — 바꿀 때는 화면 문구·약관 예고문도 함께 본다", () => {
     assert.deepEqual([FREE, MAX_RUN, IP_PER_DAY, USER_PER_DAY], [10, 30, 30, 30]);
-    assert.equal(USER_PER_DAY, FREE * 3, "계정 하루 상한 = 무료 한도 × 3회");
+    assert.equal(USER_PER_DAY, FREE * 3, "계정 하루 상한 = 가입 무료 크레딧 × 3회");
+  });
+
+  test("비결제 크레딧이 많아도 하루 상한(계정 30문제)은 그대로 — 크레딧 100 계정의 31번째 문제는 429 user_daily", async () => {
+    const userId = signIn(seedUser({ credits: 100 }));
+    assert.equal((await start({ count: 30 })).status, 200);
+    const over = await start({ count: 1 });
+    assert.deepEqual([over.status, over.body.code], [429, "user_daily"]);
+    assert.equal(profileOf(userId).credits, 70, "상한에 걸린 시작은 차감하지 않는다");
   });
 
   test("잔액 부족 → 402 insufficient_credits(잔액·필요 수), 카운터 되돌림", async () => {
@@ -393,12 +418,11 @@ describe("start", () => {
       assert.equal((await start({ count: FREE })).status, 200, `계정 ${i + 1}`);
     }
     assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 30);
-    // 이미 쓴 계정은 웹 무료를 다 써서 앞단 402 가 IP 상한보다 먼저 나간다(카운터는 그대로)
+    // 이미 쓴 계정은 크레딧(5)이 남아 있어도 IP 문제 수(30)에서 429 — 카운터는 그대로
     signIn(world().db.tables.profiles[0].id as string);
     const used = await start({ count: 1 });
-    assert.equal(used.status, 402);
-    assert.equal(used.body.code, "web_free_limit");
-    assert.equal(used.body.remaining, 0);
+    assert.equal(used.status, 429);
+    assert.equal(used.body.code, "ip_daily");
     assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 30);
     // 새 계정은 IP 계정 수(3)에서 429 — 문제 수 카운터는 그대로
     signIn(seedUser());
@@ -595,24 +619,25 @@ describe("start", () => {
     assert.equal((await reserveDayCount(`user:problems:${userId}`, 0)).count, USER_PER_DAY, "거절분은 되돌렸다");
   });
 
-  // ── 비결제 + 웹 무료 한도 초과는 카운터를 건드리기 전에 402(D-065 검수 2) ──
+  // ── 비결제 + 크레딧보다 많은 시작은 카운터를 건드리기 전에 402(D-065 검수 2의 자리 — 2026-12-28 부터 크레딧 기준) ──
 
-  test("비결제 16문제 시작: 402 web_free_limit(남은 수 포함) — IP·계정 카운터 0, DB 함수 호출 0, 응답 모양은 DB 함수가 주는 것과 같다", async () => {
-    const userId = signIn(seedUser({ credits: 40 }));
-    const res = await start({ count: FREE + 1 });
+  test("비결제가 크레딧(10)보다 많은 11문제 시작: 402 insufficient_credits(잔액·필요 수) — IP·계정 카운터 0, DB 함수 호출 0, 응답 모양은 DB 함수가 주는 것과 같다", async () => {
+    const userId = signIn(seedUser({ credits: 10 }));
+    const res = await start({ count: 11 });
     assert.equal(res.status, 402);
-    assert.equal(res.body.code, "web_free_limit");
-    assert.equal(res.body.remaining, FREE);
-    assert.deepEqual(Object.keys(res.body).sort(), ["code", "error", "remaining"]);
+    assert.equal(res.body.code, "insufficient_credits");
+    assert.deepEqual([res.body.credits, res.body.required], [10, 11]);
+    assert.deepEqual(Object.keys(res.body).sort(), ["code", "credits", "error", "required"]);
     assert.equal(redisNumber(ipKey), 0);
     assert.equal(redisNumber(userKey(userId)), 0);
     assert.deepEqual([...world().redis.keys()].filter((key) => key.startsWith("webday:")), [], "하루 카운터를 만들지도 않았다");
     assert.equal(rpcNames().length, 0, "DB 함수를 부르지 않는다");
     assert.equal(profileOf(userId).web_free_used, 0);
+    assert.equal(profileOf(userId).credits, 10);
 
     // 같은 계정이 DB 함수까지 가서 거절당할 때(프로필 조회 실패로 앞단을 건너뜀)와 같은 모양·문구
     world().db.tableErrors.profiles = "timeout";
-    const viaDb = await start({ count: FREE + 1 });
+    const viaDb = await start({ count: 11 });
     delete world().db.tableErrors.profiles;
     assert.equal(startCallCount(), 1, "앞단을 건너뛰면 DB 함수가 최종 판정한다");
     assert.deepEqual(viaDb.body, res.body);
@@ -621,18 +646,17 @@ describe("start", () => {
     assert.equal(redisNumber(userKey(userId)), 0);
   });
 
-  test("앞단 402 는 남은 웹 무료 기준 — 5문제 쓴 계정이 6문제는 402(남은 5), 5문제는 통과", async () => {
-    const userId = signIn(seedUser({ webFreeUsed: FREE - 5, credits: 40 }));
+  test("앞단 402 는 크레딧 기준 — 크레딧 5 계정이 6문제는 402(카운터 0), 5문제는 통과", async () => {
+    const userId = signIn(seedUser({ webFreeUsed: FREE, credits: 5 }));
     const over = await start({ count: 6 });
-    assert.equal(over.status, 402);
-    assert.equal(over.body.code, "web_free_limit");
-    assert.equal(over.body.remaining, 5);
+    assert.deepEqual([over.status, over.body.code, over.body.credits, over.body.required], [402, "insufficient_credits", 5, 6]);
     assert.equal(rpcNames().length, 0);
     assert.equal(redisNumber(ipKey), 0);
     assert.equal(redisNumber(userKey(userId)), 0);
     const ok = await start({ count: 5 });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.web_free_remaining, 0);
+    assert.equal(ok.body.remaining_credits, 0);
     assert.equal(redisNumber(userKey(userId)), 5);
   });
 
@@ -640,32 +664,33 @@ describe("start", () => {
     signIn(seedUser({ paid: true, credits: 100, webFreeUsed: FREE }));
     assert.equal((await start({ count: 30 })).status, 200);
 
-    // 재생: 한도를 다 쓴 뒤에 같은 request_id 로 다시 와도 앞단이 막지 않는다
+    // 재생: 크레딧을 다 쓴 뒤(0)에 같은 request_id 로 다시 와도 앞단이 막지 않는다
     const requestId = randomUUID();
-    signIn(seedUser({ credits: 40 }));
-    assert.equal((await start({ count: FREE, requestId })).status, 200);
-    const replay = await start({ count: FREE, requestId });
+    signIn(seedUser({ credits: 10 }));
+    assert.equal((await start({ count: 10, requestId })).status, 200);
+    const replay = await start({ count: 10, requestId });
     assert.equal(replay.status, 200);
     assert.equal(replay.body.replayed, true);
 
     // 만료된 비결제 계정은 DB 함수가 만료(403)로 답한다 — 앞단이 먼저 402 로 가로채지 않는다
     const before = startCallCount();
-    const expiredUser = signIn(seedUser({ credits: 40, expiresAt: new Date(world().clock - 1000).toISOString() }));
-    const expired = await start({ count: FREE + 1 });
+    const expiredUser = signIn(seedUser({ credits: 5, expiresAt: new Date(world().clock - 1000).toISOString() }));
+    const expired = await start({ count: 6 });
     assert.deepEqual([expired.status, expired.body.code], [403, "expired"]);
     assert.equal(startCallCount(), before + 1);
     assert.equal(redisNumber(userKey(expiredUser)), 0, "되돌렸다");
   });
 
-  test("만료된 비결제 계정이 남은 웹 무료보다 많이 시작하면 앞단 402 가 아니라 DB 의 403 expired — 카운터는 되돌린다(S6)", async () => {
-    const userId = signIn(seedUser({ webFreeUsed: FREE - 5, credits: 40, expiresAt: new Date(world().clock - 1000).toISOString() }));
-    const res = await start({ count: 6 }); // 남은 웹 무료 5 보다 많다
+  test("만료된 비결제 계정이 크레딧보다 많이 시작해도 앞단 402 가 아니라 DB 의 403 expired — 카운터는 되돌린다(S6)", async () => {
+    const userId = signIn(seedUser({ credits: 5, expiresAt: new Date(world().clock - 1000).toISOString() }));
+    const res = await start({ count: 6 });
     assert.deepEqual([res.status, res.body.code], [403, "expired"]);
     assert.deepEqual(Object.keys(res.body).sort(), ["code", "error"]);
     assert.equal(startCallCount(), 1, "DB 함수가 최종 판정했다");
     assert.equal(redisNumber(userKey(userId)), 0);
     assert.equal(redisNumber(ipKey), 0);
-    assert.equal(profileOf(userId).web_free_used, FREE - 5);
+    assert.equal(profileOf(userId).web_free_used, 0);
+    assert.equal(profileOf(userId).credits, 5);
   });
 
   // ── 같은 request_id 시작이 겹칠 때 ──
@@ -684,14 +709,14 @@ describe("start", () => {
         p_pdf_name: "중간고사",
         p_request_id: requestId,
         p_image_hashes: Array.from({ length: count }, (_, i) => imageHash(i)),
-        p_free_limit: FREE,
+        p_free_limit: LIMIT_OFF,
         p_max_problems: MAX_RUN,
       });
       mimicCounters(); // A 가 확정하면서 올려 둔 하루 카운터
     };
   }
 
-  test("경합 ① 앞단 402 직전: A 가 10문제를 확정한 뒤 같은 요청의 B 는 402 web_free_limit 이 아니라 200 replayed", async () => {
+  test("경합 ① 앞단 402 직전: A 가 10문제를 확정한 뒤(크레딧 5) 같은 요청의 B 는 402 insufficient_credits 가 아니라 200 replayed", async () => {
     const userId = signIn(seedUser());
     const requestId = randomUUID();
     commitSameRequestWhenPaymentsRead(userId, requestId, FREE, () => {
@@ -800,12 +825,12 @@ describe("start", () => {
     assert.equal(world().db.tables.conversions.length, 0, "변환이 만들어지지 않았다");
 
     // (나) 앞단 402: 카운터는 처음부터 건드리지 않고, 마찬가지로 DB 함수까지 가지 않는다
-    const otherId = signIn(seedUser());
+    const otherId = signIn(seedUser({ credits: 10 }));
     const readsB = failSecondConversionsRead();
-    const overFree = await start({ count: FREE + 1 });
+    const overFree = await start({ count: 11 });
     restoreConversionsRead();
     assert.equal(readsB(), 2, "재조회까지 갔다");
-    assert.deepEqual([overFree.status, overFree.body.code], [402, "web_free_limit"]);
+    assert.deepEqual([overFree.status, overFree.body.code], [402, "insufficient_credits"]);
     assert.equal(redisNumber(userKey(otherId)), 0);
     assert.equal(redisNumber(ipKey), 7);
     assert.equal(startCallCount(), 0, "DB 함수를 부르지 않았다");
@@ -958,7 +983,8 @@ describe("start", () => {
     assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 0);
   });
 
-  // ── 이메일 지문(0032) — 탈퇴 → 재가입으로 웹 무료 10문제를 다시 얻는 구멍 ──
+  // ── 이메일 지문(0032) — 2026-12-28 부터 웹 무료 누적 한도는 꺼졌다. 재가입 반복을 막는 것은 가입 크레딧을 다시 주지 않는
+  // 0032 grant_signup_credits 이고, 여기 start 는 지문으로 사용 수(web_free_used)를 이어받아 '기록'만 한다 ──
 
   const LEDGER_KEY = "ledger-test-key-".repeat(3); // 32자 이상이어야 '키 있음'
 
@@ -1004,25 +1030,26 @@ describe("start", () => {
     assertNoSecrets(logs.lines, [email, String(hmac), LEDGER_KEY], "성공 경로");
   });
 
-  test("이메일 지문: 탈퇴 전 웹 무료 10문제를 쓴 같은 이메일의 새 계정은 무료 문제를 다시 받지 못한다(402 web_free_limit)", async () => {
+  test("이메일 지문: 탈퇴 전 10문제를 쓴 같은 이메일의 새 계정 — 가입 크레딧이 없으면(0) 402 insufficient_credits, 크레딧이 있으면 200(사용 수는 이어받아 기록)", async () => {
     process.env.EMAIL_LEDGER_HMAC_KEY = LEDGER_KEY;
     const email = "again@example.com";
     const ledger = emailLedgerHmac(email, LEDGER_KEY);
     assert.ok(ledger.ok);
     world().db.ledger.set(ledger.hmac, FREE); // 탈퇴 때 원장에 남은 사용 수
-    const userId = signIn(seedUser({ email })); // 새로 가입한 계정(사용 수 0, 15크레딧)
-    const res = await start({ count: 1 });
-    assert.equal(res.status, 402);
-    assert.equal(res.body.code, "web_free_limit");
-    assert.equal(res.body.remaining, 0);
-    assert.equal(profileOf(userId).credits, 15);
-    assert.equal(profileOf(userId).web_free_used, FREE, "이어받은 값은 거절해도 남는다");
-    assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 0);
+    // 실제 가입에서는 0032 가 이 계정에 가입 크레딧을 주지 않는다(크레딧 0)
+    const none = signIn(seedUser({ email, credits: 0 }));
+    const blocked = await start({ count: 1 });
+    assert.deepEqual([blocked.status, blocked.body.code], [402, "insufficient_credits"]);
+    assert.equal(profileOf(none).web_free_used, 0, "거절은 기록하지 않는다(앞단에서 끝난다)");
     assert.equal(world().db.tables.conversions.length, 0);
+    assert.equal(redisNumber(`webday:ip:problems:${HOME_IP}`), 0);
 
-    // 원장에 없는 다른 이메일은 영향 없다
-    signIn(seedUser({ email: "someone.else@example.com" }));
-    assert.equal((await start({ count: 1 })).status, 200);
+    // 크레딧을 가진 같은 메일함(예: 충전·지급) — 웹 무료 한도는 없으니 통과하고, 이어받은 사용 수에 더해 기록한다
+    const userId = signIn(seedUser({ email: "again+2@example.com", credits: 3 }));
+    const res = await start({ count: 1 });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(profileOf(userId).web_free_used, FREE + 1);
+    assert.equal(profileOf(userId).credits, 2);
   });
 
   test("시험 도구: 이메일을 안 준 계정끼리는 서로 다른 메일함이다 — 키를 켜도 한 계정이 쓴 무료 횟수를 다른 계정이 이어받지 않는다", async () => {
@@ -1040,20 +1067,17 @@ describe("start", () => {
     assert.equal(profileOf(second).web_free_used, 1, "첫 계정이 쓴 5문제를 이어받지 않는다");
   });
 
-  test("이메일 지문: 일부만 이어받아도 남은 몫은 쓴다(13문제 사용 → 2문제 가능, 3문제는 거절)", async () => {
+  test("이메일 지문: 일부를 이어받아도 크레딧만큼 쓴다(8개 사용 이력 + 크레딧 15 → 3문제 200, 사용 수 11)", async () => {
     process.env.EMAIL_LEDGER_HMAC_KEY = LEDGER_KEY;
     const email = "partly@example.com";
     const ledger = emailLedgerHmac(email, LEDGER_KEY);
     assert.ok(ledger.ok);
     world().db.ledger.set(ledger.hmac, FREE - 2);
     const userId = signIn(seedUser({ email }));
-    const tooMany = await start({ count: 3 });
-    assert.equal(tooMany.status, 402);
-    assert.equal(tooMany.body.remaining, 2);
-    const ok = await start({ count: 2 });
-    assert.equal(ok.status, 200);
-    assert.equal(ok.body.web_free_remaining, 0);
-    assert.equal(profileOf(userId).web_free_used, FREE);
+    const ok = await start({ count: 3 });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.web_free_remaining, 12);
+    assert.equal(profileOf(userId).web_free_used, FREE + 1);
   });
 
   test("이메일 지문: 키가 없으면 인자를 빼고 그대로 진행(200) — 경고 한 줄, 이메일 원문은 로그에 없다", async () => {
@@ -1201,26 +1225,23 @@ describe("start", () => {
     world().db.ledger.set(original.hmac, FREE); // 탈퇴 때 원장에 남은 사용 수
     const userId = signIn(seedUser({ email: "A.gain+1@Googlemail.com" }));
     const res = await start({ count: 1 });
-    assert.equal(res.status, 402, JSON.stringify(res.body));
-    assert.equal(res.body.code, "web_free_limit");
+    assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(startCall()?.args.p_email_hmac, original.hmac, "별칭을 접은 값의 지문이 간다");
-    assert.equal(profileOf(userId).credits, 15);
-    assert.equal(profileOf(userId).web_free_used, FREE);
+    assert.equal(profileOf(userId).credits, 14);
+    assert.equal(profileOf(userId).web_free_used, FREE + 1, "원장의 사용 수를 이어받아 기록한다");
   });
 
   // 탈퇴하지 않아도 같은 메일함의 다른 활성 계정이 쓴 수를 이어받는다(0032 email_identity_resolve).
   // 이 대조는 지문을 보냈을 때만 일어난다 — 키가 빠지면 이것도 같이 꺼진다(그래서 운영은 키 없이 시작을 막는다).
-  test("이메일 지문: 탈퇴 없이도 같은 메일함의 다른 활성 계정(별칭 변형)이 쓴 15문제를 이어받는다", async () => {
+  test("이메일 지문: 탈퇴 없이도 같은 메일함의 다른 활성 계정(별칭 변형)이 쓴 수를 이어받아 기록한다", async () => {
     process.env.EMAIL_LEDGER_HMAC_KEY = LEDGER_KEY;
     const first = seedUser({ email: "mailbox@gmail.com", webFreeUsed: FREE });
     // GoTrue 로 직접 만든 별칭 계정(앱 가입 라우트는 +별칭·점을 막지만 거기를 거치지 않는 길)
     const second = signIn(seedUser({ email: "m.ailbox+2@Googlemail.com" }));
     const res = await start({ count: 1 });
-    assert.equal(res.status, 402, JSON.stringify(res.body));
-    assert.equal(res.body.code, "web_free_limit");
-    assert.equal(res.body.remaining, 0);
-    assert.equal(profileOf(second).credits, 15);
-    assert.equal(profileOf(second).web_free_used, FREE, "이어받은 값은 거절해도 남는다");
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(profileOf(second).credits, 14);
+    assert.equal(profileOf(second).web_free_used, FREE + 1);
     assert.equal(profileOf(first).web_free_used, FREE, "먼저 만든 계정의 값은 그대로");
   });
 
@@ -1230,30 +1251,32 @@ describe("start", () => {
     assert.ok(mailbox.ok);
     const old = seedUser({ email: "new.address@example.org", webFreeUsed: FREE - 1 });
     (world().db.tables.profiles.find((p) => p.id === old) as Record<string, unknown>).email_hmacs = [mailbox.hmac];
-    signIn(seedUser({ email: "moved@example.com" }));
+    const moved = signIn(seedUser({ email: "moved@example.com" }));
     const res = await start({ count: 2 });
-    assert.equal(res.status, 402);
-    assert.equal(res.body.remaining, 1);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(profileOf(moved).web_free_used, FREE + 1, "이전 계정의 9에 이번 2를 더한다");
   });
 
   test("이메일 지문: 다른 메일함 계정의 사용 수는 이어받지 않는다", async () => {
     process.env.EMAIL_LEDGER_HMAC_KEY = LEDGER_KEY;
     seedUser({ email: "someone.else@gmail.com", webFreeUsed: FREE });
     seedUser({ email: "ab@example.com", webFreeUsed: FREE }); // gmail 이 아니면 점이 의미를 가진다 — a.b@ 와 ab@ 는 다른 사람
-    signIn(seedUser({ email: "a.b@example.com" }));
+    const userId = signIn(seedUser({ email: "a.b@example.com" }));
     assert.equal((await start({ count: 1 })).status, 200);
+    assert.equal(profileOf(userId).web_free_used, 1);
   });
 
   test("이메일 지문: 지문 없이(시험·미리보기에서 키가 없을 때) 시작하면 같은 메일함 대조가 꺼진다 — 운영이 키 없이 시작을 막는 이유", async () => {
     seedUser({ email: "mailbox@gmail.com", webFreeUsed: FREE });
-    signIn(seedUser({ email: "mailbox+2@gmail.com" }));
+    const userId = signIn(seedUser({ email: "mailbox+2@gmail.com" }));
     assert.equal((await start({ count: 1 })).status, 200);
+    assert.equal(profileOf(userId).web_free_used, 1, "이어받지 못했다");
   });
 
   // (한 시험에서 두 번 가입시키면 앞 계정이 '같은 메일함의 다른 활성 계정'이 되어 만료 판정이 가려진다 — 따로 돈다)
-  for (const [name, expiresInMs, expected] of [
-    ["아직 하루 남은 행은 이어받는다(402)", 86_400_000, 402],
-    ["방금 만료된 행은 이어받지 않는다(200)", -1, 200],
+  for (const [name, expiresInMs, expectedUsed] of [
+    ["아직 하루 남은 행은 이어받는다", 86_400_000, FREE + 1],
+    ["방금 만료된 행은 이어받지 않는다", -1, 1],
   ] as const) {
     test(`이메일 지문: 원장 행의 보유 기간(탈퇴 후 1년) — ${name}`, async () => {
       process.env.EMAIL_LEDGER_HMAC_KEY = LEDGER_KEY;
@@ -1262,8 +1285,9 @@ describe("start", () => {
       assert.ok(ledger.ok);
       world().db.ledger.set(ledger.hmac, FREE);
       world().db.ledgerExpiresAt.set(ledger.hmac, world().clock + expiresInMs);
-      signIn(seedUser({ email }));
-      assert.equal((await start({ count: 1 })).status, expected);
+      const userId = signIn(seedUser({ email }));
+      assert.equal((await start({ count: 1 })).status, 200);
+      assert.equal(profileOf(userId).web_free_used, expectedUsed);
     });
   }
 
@@ -1274,10 +1298,12 @@ describe("start", () => {
       assert.ok(ledger.ok);
       world().db.ledger.set(ledger.hmac, FREE);
     }
-    signIn(seedUser({ email: "again@outlook.com" }));
+    const other = signIn(seedUser({ email: "again@outlook.com" }));
     assert.equal((await start({ count: 1 })).status, 200);
-    signIn(seedUser({ email: "ab@example.com" }));
+    assert.equal(profileOf(other).web_free_used, 1, "이어받지 않았다");
+    const dotless = signIn(seedUser({ email: "ab@example.com" }));
     assert.equal((await start({ count: 1 })).status, 200);
+    assert.equal(profileOf(dotless).web_free_used, 1, "이어받지 않았다");
   });
 
   test("이메일 지문: 로그인 이메일이 비었으면(지문을 만들 수 없음) 인자를 빼고 진행", async () => {
@@ -1389,7 +1415,7 @@ describe("problem", () => {
       ok_count: 2,
       refunded: 0,
       remaining_credits: 13,
-      web_free_remaining: FREE - 2,
+      web_free_remaining: 13,
     });
     assert.equal(profileOf(userId).web_free_used, 2);
     assert.ok(itemOf(id, 0).est_cost_usd > 0);
@@ -1411,6 +1437,8 @@ describe("problem", () => {
     const done = await finish(id);
     assert.equal(done.body.refunded, 1);
     assert.equal(done.body.ok_count, 1);
+    // 응답은 환불까지 반영한 값 — 남은 크레딧 14, 무료 칸도 그 크레딧 그대로
+    assert.deepEqual([done.body.remaining_credits, done.body.web_free_remaining], [14, 14]);
     assert.equal(profileOf(userId).credits, 14);
     assert.equal(profileOf(userId).web_free_used, 1);
   });
@@ -1558,7 +1586,7 @@ describe("problem", () => {
       status: "cancelling",
       running: 1,
       remaining_credits: 13,
-      web_free_remaining: FREE - 2,
+      web_free_remaining: 13,
     });
     assert.equal(res.body.status, "ok");
     assert.equal(conversionOf(id).status, "completed");
@@ -1923,6 +1951,18 @@ describe("finish", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.web_free_remaining, null);
   });
+
+  test("변환 도중 결제해 크레딧이 16개 이상이 되면 마무리의 남은 무료 수는 null(칸 없음)", async () => {
+    const userId = signIn(seedUser({ credits: 10 }));
+    const id = await startOk({ count: 2 }); // 시작 때는 비결제 — 선차감 뒤 8
+    await recognize(id, 0);
+    await recognize(id, 1);
+    world().db.tables.payments.push({ id: randomUUID(), user_id: userId, status: "completed", amount: 19900 });
+    profileOf(userId).credits += 100; // 결제가 크레딧을 더한다
+    const res = await finish(id);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual([res.body.status, res.body.remaining_credits, res.body.web_free_remaining], ["completed", 108, null]);
+  });
 });
 
 // ── 문제 찾기 ──
@@ -1950,17 +1990,23 @@ describe("detect", () => {
     assert.equal(redisNumber("webday:detect:"), 0);
   });
 
-  test("자격 관문: 만료·잔액 0·무료 소진·데이터센터·웹 무료 비용 상한·끄기 → 호출 없음", async () => {
+  test("웹 무료 누적 한도는 없다(2026-12-28) — web_free_used 가 10 이상이어도 크레딧이 있으면 문제 찾기가 된다", async () => {
+    signIn(seedUser({ webFreeUsed: FREE + 5, credits: 3 }));
+    world().replies.gemini.push(geminiOk());
+    const res = await detect();
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(world().calls.gemini.length, 1);
+  });
+
+  test("자격 관문: 만료·잔액 0·데이터센터·웹 무료 비용 상한·끄기 → 호출 없음", async () => {
     const expect = async (status: number, code: string) => {
       const res = await detect();
       assert.deepEqual([res.status, res.body.code], [status, code]);
     };
     signIn(seedUser({ expiresAt: new Date(world().clock - 1000).toISOString() }));
     await expect(403, "expired");
-    signIn(seedUser({ credits: 0 }));
+    signIn(seedUser({ credits: 0, webFreeUsed: FREE }));
     await expect(402, "no_credits");
-    signIn(seedUser({ webFreeUsed: FREE }));
-    await expect(402, "web_free_exhausted");
     signIn(seedUser());
     world().datacenterIps.add(HOME_IP);
     await expect(403, "datacenter_ip");
@@ -2076,8 +2122,8 @@ describe("me", () => {
       expires_at: null,
       expired: false,
       paid: false,
-      web_free_limit: 10,
-      web_free_remaining: 7,
+      web_free_limit: 15, // 크레딧 15 — 칸도 15. 웹에서 쓴 3은 화면에 영향이 없다
+      web_free_remaining: 15,
       file_box: { enabled: true, needs_choice: true },
       enabled: true,
       max_problems: 30,
@@ -2209,7 +2255,7 @@ describe("me", () => {
       assert.equal(both.status, 200, "변환 표 전체가 실패해도 응답은 200");
       assert.deepEqual([both.body.web_converted, both.body.app_converted], [null, null]);
       assert.equal(both.body.credits, 15);
-      assert.equal(both.body.web_free_remaining, 10);
+      assert.equal(both.body.web_free_remaining, 15);
     });
   });
 

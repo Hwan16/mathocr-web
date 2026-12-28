@@ -1,7 +1,9 @@
-// 계정이 막힌 채 문제 확인 화면에 온 사람의 하단 막대가 하는 말(12-15 G1) — CheckBar.tsx 가 그대로 쓰고, 시험은 bar-blocked.test.ts.
-// 새 문구는 없다. 이유 한 줄은 맨 위 카드·막힘 안내와 같은 BLOCKED[code].title, 링크는 기존 BAR.charge, 고른 수 말은 기존 BAR.picked·pickFirst.
+// 문제 확인 아래 막대의 말 중 화면 밖에서 시험할 수 있는 것 — CheckBar.tsx 가 그대로 쓰고, 시험은 bar-blocked.test.ts.
+//   · 계정이 막힌 사람의 막대(12-15 G1): 새 문구는 없다. 이유 한 줄은 맨 위 카드·막힘 안내와 같은 BLOCKED[code].title, 링크는 기존 BAR.charge,
+//     고른 수 말은 기존 BAR.picked·pickFirst.
+//   · 칸의 읽어 주는 글(meterLabel): 결제 회원 10칸은 '크레딧', 비결제 칸은 '무료'라고 말한다(2026-12-28).
 
-import type { BarBlock } from "./bar-model.ts";
+import type { BarBlock, BarModel } from "./bar-model.ts";
 import { BAR, BLOCKED } from "./copy.ts";
 
 export interface BlockedBarWords {
@@ -19,4 +21,20 @@ export function blockedBarWords(block: BarBlock, picked: number): BlockedBarWord
     reason: BLOCKED[block].title,
     charge: BAR.charge,
   };
+}
+
+/**
+ * 칸의 읽어 주는 글 — 칸이 없는 막대는 빈 글.
+ * '더 골랐음'은 남은 수보다 실제로 더 골랐을 때만(빨간 칸이 있을 때만) — 한 번 상한에만 걸린 넘침은 남은 수를 말한다.
+ */
+export function meterLabel(m: BarModel): string {
+  if (!m.meter || m.meterLeft === null) return "";
+  const left = m.meterLeft;
+  const over = m.picked - left;
+  if (m.kind === "over" && over > 0) return m.paid ? BAR.meterOverPaid(left, over) : BAR.meterOver(left, over);
+  if (m.kind === "ok") {
+    const after = m.after ?? 0;
+    return m.paid ? BAR.meterPickPaid(m.picked, after) : BAR.meterPick(m.picked, after);
+  }
+  return m.paid ? BAR.meterLeftPaid(m.meter.cells.length, left) : BAR.meterLeft(m.meter.cells.length, left);
 }

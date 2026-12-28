@@ -3,7 +3,8 @@
 // ✅ 2026-12-26 사용자 승인(웹 변환 공개 전 문구 확정). 문구를 바꿀 때는 메인 세션이 사용자 승인을 받아 **이 파일만** 고친다.
 //   · 초안 출처: docs/WEB_CONVERT_COPY_2026-12-11.md A절(그 밖은 설계서 §5-7·§6-1).
 //   · 해설 기능은 '해설 생성'이라고 부른다. 'AI 해설' 표현은 쓰지 않는다.
-//   · 2026-12-12 정책: 가입 무료 15문제를 웹에서 전부 쓸 수 있다(웹 5 + 프로그램 10 나눔 폐지). 숫자는 limits.ts 한도를 따른다.
+//   · 2026-12-28 정책: 웹 누적 한도를 없앴다 — 웹은 크레딧에서만 차감하고 무료 크레딧도 웹에서 전부 쓴다.
+//     '가입하면 N문제 무료'의 N은 새 가입 크레딧(plans.ts SIGNUP_FREE_CREDITS)이다.
 //   · 한도보다 문제가 많으면 처음 고르기가 앞에서부터 한도만큼만 골라 둔다(BAR.autoPicked). [앞에서부터 m문제만 남기기] 버튼은 없다.
 //   · 'PC 프로그램이면 해설 영역 박스 지정·해설 생성까지' 안내: 문제 확인 화면의 카드(APP_PROMO),
 //     첫 변환 뒤 팝업(APP_POPUP), 결과 화면 아래 글 링크(APP_PROMO.link).
@@ -15,11 +16,8 @@ import { SIGNUP_FREE_CREDITS, SIGNUP_FREE_VALIDITY_DAYS } from "../plans.ts";
 import { INPUT_LIMITS } from "./browser/input-limits.ts";
 import { MAX_AUTO_PAGES } from "./detect-merge.ts";
 import { kstDateKo, kstMonthDay } from "./kst-date.ts";
-import { WEB_FREE_PROBLEM_LIMIT, WEB_MAX_PROBLEMS } from "./limits.ts";
+import { WEB_MAX_PROBLEMS } from "./limits.ts";
 import type { LimitReason } from "./selection.ts";
-
-/** 비결제 회원이 웹에서 무료로 바꿀 수 있는 누적 문제 수(B2) — 서버 한도(limits.ts)와 같은 값. */
-export const WEB_FREE_PROBLEMS = WEB_FREE_PROBLEM_LIMIT;
 
 const MB = 1024 * 1024;
 const PDF_MAX_MB = Math.round(INPUT_LIMITS.pdfMaxBytes / MB);
@@ -402,7 +400,7 @@ export const BAR = {
   afterPaid: (c: number) => ({ lead: "변환하면 크레딧 ", strong: `${c}`, tail: " 남아요" }),
   /** 결제 회원 약한 줄 꼬리 — 그림은 크레딧이 들지 않는다 */
   figureFreeTail: "· 그림은 크레딧이 들지 않아요",
-  /** 12-15 초안(§3) — 로그아웃 막대: 약한 줄(무료 문제 수는 limits.ts 한도) · 버튼 */
+  /** 12-15 초안(§3) — 로그아웃 막대: 약한 줄(무료 문제 수는 새 가입 크레딧) · 버튼 */
   guestFree: (free: number) => `가입하면 ${free}문제까지 무료로 변환돼요`,
   guestConvert: "가입하고 변환하기",
   /** 한도 초과 때 이유 줄 — 빨강 */
@@ -413,6 +411,12 @@ export const BAR = {
   meterLeft: (total: number, left: number) => `무료 ${total}문제 중 ${left}문제 남음`,
   meterPick: (picked: number, after: number) => `이번 변환 ${picked}문제, 변환하면 무료 ${after}문제 남음`,
   meterOver: (left: number, over: number) => `무료 ${left}문제 남았는데 ${over}문제 더 골랐음`,
+  /** 크레딧이 1~10개인 결제 회원의 10칸 읽어 주는 글(2026-12-28) — 산 크레딧이라 '무료'라고 하지 않는다 */
+  meterLeftPaid: (total: number, left: number) => `크레딧 ${total}칸 중 ${left} 남음`,
+  meterPickPaid: (picked: number, after: number) => `이번 변환 ${picked}크레딧, 변환하면 크레딧 ${after} 남음`,
+  meterOverPaid: (left: number, over: number) => `크레딧 ${left} 남았는데 ${over}문제 더 골랐음`,
+  /** 다 쓴 화면의 빈 칸 읽어 주는 글 — 가입 때 받은 크레딧 수가 계정마다 달라 숫자를 말하지 않는다 */
+  meterNone: "남은 무료 크레딧 없음",
 };
 
 /**
@@ -424,10 +428,10 @@ export function autoPickLine(notice: { reason: LimitReason; max: number; newOnly
 }
 
 export const BLOCKED: Record<BlockCode, { title: string; body: string }> = {
-  /** A-1 마지막 줄. body 는 남은 크레딧이 0일 때 — 남아 있으면 FREE_USED.useInApp */
+  /** A-1 마지막 줄. 결제 안 한 회원이 크레딧을 다 쓴 때 — 가입 때 받은 수가 계정마다 달라 숫자를 말하지 않는다(2026-12-28) */
   /** 12-13 초안(방향서 §5-8·§5-12 USED) */
   web_free_exhausted: {
-    title: `무료 ${WEB_FREE_PROBLEMS}문제를 모두 썼어요`,
+    title: "무료 크레딧을 모두 썼어요",
     body: "크레딧을 충전하면 웹에서 계속 변환할 수 있어요. 문제 하나에 1크레딧, 그림은 크레딧이 들지 않아요.",
   },
   no_credits: { title: "크레딧이 부족해요", body: "충전하면 올린 시험지로 바로 이어서 할 수 있어요." },
@@ -441,12 +445,10 @@ export const BLOCKED: Record<BlockCode, { title: string; body: string }> = {
   server: { title: "서버에 연결하지 못했어요", body: "잠시 뒤 다시 시도해 주세요. 올린 시험지는 그대로 있어요." },
 };
 
-/** 웹 무료를 다 쓴 화면(비결제 회원만 도달) */
+/** 무료 크레딧을 다 쓴 화면(비결제 회원만 도달) */
 export const FREE_USED = {
   /** 첫 줄 — 방금 변환을 마친 경우에만(W10) */
   keepResult: "방금 변환한 문제는 그대로 받을 수 있어요.",
-  /** 남은 크레딧 k > 0 */
-  useInApp: (k: number) => `남은 무료 ${k}문제는 PC 프로그램에서 쓸 수 있어요. 웹에서 계속 쓰려면 크레딧을 충전해 주세요.`,
   /** 12-13 초안 — 이 화면의 버튼·맨 아래 줄 */
   charge: "크레딧 충전하기",
   files: "내 파일함 보기",
@@ -465,15 +467,15 @@ export const BLOCKED_ACTIONS = {
  * 웹 변환 입구·요금제 연결 문구(2026-12-26 F5 상단·F6). 홈페이지의 다른 화면(내 파일함·마이페이지·요금제·충전 완료)이 쓴다.
  *   · newConvert — 내 파일함·마이페이지 상단 메뉴 맨 오른쪽 앞의 보라 작은 버튼(＋ 아이콘) → /convert. 사용자 12-26 승인.
  *   · continueOnWeb — 충전 완료 화면의 [웹에서 이어서 변환하기] → /convert. 사용자 12-26 승인.
- *   · chargeNotice — 요금제 페이지 맨 위 한 줄. web_free(웹 무료를 다 씀·결제 안 한 회원)는 사용자 12-26 승인(숫자는 상수),
- *     web(결제 회원이 크레딧을 다 씀)도 **2026-12-26 사용자 승인**.
+ *   · chargeNotice — 요금제 페이지 맨 위 한 줄. web_free(결제 안 한 회원이 무료 크레딧을 다 씀)는 2026-12-28 웹 누적 한도 폐지 문구(숫자 없음),
+ *     web(결제 회원이 크레딧을 다 씀)은 **2026-12-26 사용자 승인**.
  * 빈 파일함 안내의 [새 시험지 변환하기]는 RESULT.newDoc 을 그대로 쓴다.
  */
 export const WEB_LINKS = {
   newConvert: "새 시험지 변환",
   continueOnWeb: "웹에서 이어서 변환하기",
   chargeNotice: {
-    web_free: `무료 ${WEB_FREE_PROBLEMS}문제를 모두 썼어요. 충전하면 웹에서 계속 변환할 수 있어요.`,
+    web_free: "무료 크레딧을 모두 썼어요. 충전하면 웹에서 계속 변환할 수 있어요.",
     // 2026-12-26 사용자 승인
     web: "크레딧을 모두 썼어요. 충전하면 웹에서 계속 변환할 수 있어요.",
   },

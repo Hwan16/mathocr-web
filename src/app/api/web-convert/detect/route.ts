@@ -28,7 +28,6 @@ import {
   WEB_DETECT_TIMEOUT_MS,
   WEB_FREE_DETECT_PAGES_PER_IP,
   WEB_FREE_DETECT_PAGES_PER_USER,
-  WEB_FREE_PROBLEM_LIMIT,
   WEB_RATE_DETECT,
   WEB_RATE_WINDOW_MS,
 } from "@/lib/web-convert/limits";
@@ -85,7 +84,7 @@ export async function POST(request: NextRequest) {
     return webError(403, "disabled", WEB_MESSAGES.disabled);
   }
 
-  // 웹 사용 자격: 결제 회원이거나 웹 무료가 남았고, 잔액이 있고 만료 전. 조회 실패는 막는다.
+  // 웹 사용 자격: 잔액이 있고 만료 전(2026-12-28: 웹 무료 누적 한도 없음 — 크레딧에서만 뺀다). 조회 실패는 막는다.
   const [lookup, paid] = await Promise.all([loadWebProfile(user.id), loadPaidStatus(user.id)]);
   if (!lookup.ok || paid === null) return webError(503, "paid_check_failed", WEB_MESSAGES.paidCheckFailed);
   const profile = lookup.profile;
@@ -93,9 +92,6 @@ export async function POST(request: NextRequest) {
   if (isExpired(profile.expires_at)) return webError(403, "expired", WEB_MESSAGES.expired);
   if (profile.credits <= 0) {
     return webError(402, "no_credits", "크레딧이 부족합니다. 충전 후 다시 시도해주세요.");
-  }
-  if (!paid && profile.web_free_used >= WEB_FREE_PROBLEM_LIMIT) {
-    return webError(402, "web_free_exhausted", "웹 무료 문제를 모두 사용했어요. 충전하거나 PC 프로그램을 이용해 주세요.");
   }
 
   const ip = clientIp(request.headers);

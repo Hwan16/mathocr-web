@@ -90,8 +90,8 @@ test("라우트: 스위치는 진입 버튼과 같은 판정(isWebEntryOpen — 
   const route = readFileSync(new URL("../app/api/cron/onboarding-mail/route.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.ok(route.includes('import { isWebEntryOpen } from "@/lib/web-entry";'));
   assert.equal(route.split("const webOpen = await isWebEntryOpen();").length, 2);
-  // 사람별로는 '스위치가 켜져 있고 웹 무료가 남은 사람'만 웹 안내(실제 발송 내용은 email-ledger.routes.test.ts 가 확인)
-  assert.ok(route.includes("if (webOpen && targetIds.length > 0)"));
-  assert.match(route, /const input = \{\n\s+credits: p\.credits,\n\s+expiresAtIso: p\.expires_at,\n\s+webOpen: webGuideIds\.has\(p\.id\),\n\s+footerHtml: adFooterHtml\(p\.id\),\n\s+\};/);
+  // 2026-12-28: 웹 누적 한도가 없어 사람별 판정이 없다 — 스위치 하나로 모두 같은 안내(실제 발송 내용은 email-ledger.routes.test.ts 가 확인)
+  assert.ok(!route.includes("web_free_used"), "지난 웹 사용 수를 더는 읽지 않는다");
+  assert.match(route, /const input = \{\n\s+credits: p\.credits,\n\s+expiresAtIso: p\.expires_at,\n\s+webOpen,\n\s+footerHtml: adFooterHtml\(p\.id\),\n\s+\};/);
   assert.ok(route.includes('kind === "welcome" ? buildWelcomeEmail(input) : buildReminderEmail(input)'));
 });

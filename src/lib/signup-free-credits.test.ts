@@ -29,7 +29,7 @@ test("전환 시각은 공지 ③ 시행일(2027-01-05) 다음 날 0시(KST)보�
   assert.match(plans.SIGNUP_FREE_CREDITS_10_FROM, /\+09:00$/, "KST 로 적는다");
 });
 
-test("웹 한도: 누적 10 · 접속 주소 하루 30(3계정 × 10) · 계정 하루 시작 30(10 × 3) · 한 번 30 · 주소당 계정 3", () => {
+test("웹 숫자: 칸 기준 10(누적 한도는 2026-12-28 폐지) · 접속 주소 하루 30(3계정 × 10) · 계정 하루 시작 30(10 × 3) · 한 번 30 · 주소당 계정 3", () => {
   assert.equal(limits.WEB_FREE_PROBLEM_LIMIT, 10);
   assert.equal(limits.WEB_IP_PROBLEMS_PER_DAY, 30);
   assert.equal(limits.WEB_USER_FREE_PROBLEMS_PER_DAY, 30);

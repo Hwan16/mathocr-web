@@ -24,6 +24,19 @@ test("홈의 끌어 놓기 문장은 /convert 문장 앞에 '시험지 '만 붙�
   assert.equal(HOME_UPLOAD_COPY.dropHere, `시험지 ${UPLOAD.dropHere}`);
 });
 
+test("가입 유도 숫자는 새 가입 크레딧(SIGNUP_FREE_CREDITS)에서, 웹 FAQ·/start 는 웹 누적 한도를 말하지 않는다(2026-12-28)", async () => {
+  const { SIGNUP_FREE_CREDITS } = await import("./plans.ts");
+  const { HOME_WEB_COPY, START_WEB_COPY, WEB_CONVERT_FAQ } = await import("./web-entry-copy.ts");
+  assert.equal(SIGNUP_FREE_CREDITS, 10);
+  assert.equal(HOME_UPLOAD_COPY.free, `가입하면 ${SIGNUP_FREE_CREDITS}문제 무료`);
+  assert.equal(HOME_WEB_COPY.primaryNote, `설치 없이 브라우저에서 · 가입하면 ${SIGNUP_FREE_CREDITS}문제 무료`);
+  assert.equal(START_WEB_COPY.pcDescription, "설치 없이 한글 파일로 바로 변환해 볼 수 있어요");
+  assert.equal(
+    WEB_CONVERT_FAQ.a,
+    "네. 홈페이지에서 시험지 PDF나 사진을 올리면 한글 파일로 변환해 드려요. 가입하면 10문제를 무료로 변환해 볼 수 있어요. 크레딧은 웹과 PC 프로그램에서 함께 써요. 해설 영역 지정과 해설 생성은 PC 프로그램에서 돼요.",
+  );
+});
+
 test("홈 문구에 '해설' 앞 'AI' 표현이 없다(D-043 — '해설 생성')", () => {
   const texts = [...Object.values(HOME_UPLOAD_COPY), WEB_GUIDE_COPY.title, WEB_GUIDE_COPY.desc, ...WEB_GUIDE_COPY.steps.flatMap((s) => [s.title, s.text])];
   for (const text of texts) assert.ok(!/AI\s*해설/.test(String(text)), `'AI 해설' 표현: ${text}`);

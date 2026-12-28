@@ -63,12 +63,22 @@ test("F1: 안내 카드의 아이콘은 '자물쇠'가 아니라 내 파일함(�
 test("F5·F6(12-26): 상단 [새 시험지 변환]·[웹에서 이어서 변환하기]·요금제 안내 문구는 승인된 글자 그대로(web 문구도 2026-12-26 승인)", () => {
   assert.match(code, /newConvert: "새 시험지 변환"/);
   assert.match(code, /continueOnWeb: "웹에서 이어서 변환하기"/);
-  assert.match(code, /web_free: `무료 \$\{WEB_FREE_PROBLEMS\}문제를 모두 썼어요\. 충전하면 웹에서 계속 변환할 수 있어요\.`/, "무료 문제 수를 글자로 박지 않고 상수를 쓴다");
+  // 2026-12-28 웹 누적 한도 폐지: 가입 때 받은 수가 계정마다 달라 숫자를 말하지 않는다
+  assert.match(code, /web_free: "무료 크레딧을 모두 썼어요\. 충전하면 웹에서 계속 변환할 수 있어요\."/);
   assert.match(code, /web: "크레딧을 모두 썼어요\. 충전하면 웹에서 계속 변환할 수 있어요\."/);
   // 승인 표시: web 문구도 2026-12-26 사용자 승인이다(주석으로 남긴다)
   assert.match(source, /\/\/ 2026-12-26 사용자 승인\s*\n\s*web: "크레딧을 모두 썼어요/);
   // 빈 파일함의 [새 시험지 변환하기]는 결과 화면과 같은 문구(RESULT.newDoc)
   assert.match(code, /newDoc: "새 시험지 변환하기"/);
+});
+
+test("2026-12-28: 웹 누적 한도 말이 사라졌다 — 다 씀 제목은 숫자 없이, 로그인 전 '가입하면 N문제'는 새 가입 크레딧", () => {
+  assert.match(code, /title: "무료 크레딧을 모두 썼어요"/);
+  assert.equal(code.includes("PC 프로그램에서 쓸 수 있어요. 웹에서 계속 쓰려면"), false, "'남은 무료는 PC 프로그램에서'(FREE_USED.useInApp)는 없다");
+  assert.equal(code.includes("WEB_FREE_PROBLEM"), false, "문구가 옛 웹 누적 상수를 읽지 않는다");
+  const bar = readFileSync(new URL("../../components/convert/CheckBar.tsx", import.meta.url), "utf8");
+  assert.match(bar, /BAR\.guestFree\(SIGNUP_FREE_CREDITS\)/);
+  assert.match(bar, /import \{ SIGNUP_FREE_CREDITS \} from "@\/lib\/plans";/);
 });
 
 test("S3: 웹 가입 시트 선택 동의는 기존 가입 화면과 같은 법정 표기 '광고성 정보 수신 동의(이메일)'", () => {

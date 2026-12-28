@@ -4,14 +4,13 @@ import { unsubscribeToken } from "@/lib/unsubscribe";
 import { REPLY_TO } from "@/lib/mail";
 import { SITE_URL, buildReminderEmail, buildWelcomeEmail } from "@/lib/onboarding-mail";
 import { isWebEntryOpen } from "@/lib/web-entry";
-import { WEB_FREE_PROBLEM_LIMIT } from "@/lib/web-convert/limits";
 
 // 온보딩 메일 2통 (마케팅 백로그 §6-2) — vercel.json cron이 매시 30분에 호출한다.
 //
 // ① 환영 메일: 크레딧 지급(이메일 인증 후 첫 로그인) 직후 1회.
 //    남은 크레딧·만료일 + 첫 변환 3단계. 문구는 lib/onboarding-mail.ts(웹 변환이 켜져 있으면 웹, 꺼져 있으면 프로그램 안내).
 //    매시 실행이므로 지급 후 최대 1시간 안에 나간다.
-//    두 메일 모두, 웹이 켜져 있어도 웹 무료 한도를 다 쓴 사람에게는 프로그램 안내를 보낸다(웹 버튼이 막힌 화면으로 이어지므로).
+//    두 메일 모두 크레딧이 남은 사람에게만 가므로, 웹이 켜져 있으면 모두 웹 안내다(2026-12-28 웹 누적 한도 폐지).
 // ② D+4 리마인드: 환영 메일로부터 4일이 지나도 변환 이력이 없는 사용자에게 1회.
 //    7일 유효기간을 압박이 아니라 행동 유도로 — 남은 3일 안에 첫 변환을 해보게.
 //
@@ -251,33 +250,6 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // 웹 안내를 받을 사람 = 웹이 켜져 있고 웹 무료 이용이 남은 사람. web_free_used(0031)는 후보 조회에 넣지 않고 따로 읽는다 —
-  // 못 읽어도 발송은 계속하고, 그때는 누구에게나 맞는 프로그램 안내를 보낸다. 발송 대상은 바꾸지 않는다.
-  const webGuideIds = new Set<string>();
-  const targetIds = [...welcomeTargets, ...reminderTargets].map((p) => p.id);
-  if (webOpen && targetIds.length > 0) {
-    try {
-      const { data: usedRows, error: usedError } = await supabase
-        .from("profiles")
-        .select("id, web_free_used")
-        .in("id", targetIds);
-      if (usedError) {
-        console.warn("[onboarding-mail] web_free_used lookup failed — sending program guide", {
-          error: usedError.message,
-        });
-      }
-      for (const row of usedRows ?? []) {
-        if (typeof row.web_free_used === "number" && row.web_free_used < WEB_FREE_PROBLEM_LIMIT) {
-          webGuideIds.add(row.id);
-        }
-      }
-    } catch (lookupError) {
-      console.warn("[onboarding-mail] web_free_used lookup threw — sending program guide", {
-        error: lookupError instanceof Error ? lookupError.message : String(lookupError),
-      });
-    }
-  }
-
   async function sendAndMark(
     targets: (ProfileRow & { email: string; expires_at: string })[],
     kind: "welcome" | "reminder"
@@ -288,7 +260,7 @@ export async function GET(req: NextRequest) {
       const input = {
         credits: p.credits,
         expiresAtIso: p.expires_at,
-        webOpen: webGuideIds.has(p.id),
+        webOpen,
         footerHtml: adFooterHtml(p.id),
       };
       const { subject, html } = kind === "welcome" ? buildWelcomeEmail(input) : buildReminderEmail(input);

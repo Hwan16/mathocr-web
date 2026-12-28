@@ -1,14 +1,16 @@
 // 올리기 화면 맨 위 혜택 카드(방향서 §5-3) — 이 화면에서 눈이 먼저 가야 할 '한 곳'(보라 면은 여기 하나).
 //   guest  로그인 전·막 가입한 사람: "가입하면 10문제 무료로 변환해요" + [이미 회원이에요]
-//   free   로그인한 비결제 회원: "무료 10문제 중 6문제 남았어요" + [크레딧 충전] + 무료 칸 + 사용 기한
-//   paid   결제 회원: 남은 크레딧(보라 면 대신 흰 한 줄 — 무료 소구가 아니라 잔액 표시) + [충전]
+//   free   로그인한 비결제 회원(크레딧 1~15): "무료 10문제 중 6문제 남았어요" + [크레딧 충전] + 무료 칸(10·15) + 사용 기한
+//   paid   결제 회원(과 크레딧 16개 이상 비결제): 남은 크레딧(보라 면 대신 흰 카드 — 무료 소구가 아니라 잔액 표시) + [충전].
+//          크레딧이 1~10개로 줄면 같은 카드 안 둘째 줄에 10칸(2026-12-28)
 //   loading 서버 확인 전 — 같은 높이의 회색 면으로 자리만 잡아 아래 칸이 밀리지 않게
-//   used   웹 무료를 다 썼거나(web_free_exhausted) 크레딧이 0이거나(no_credits) 유효기간이 끝난(expired) 회원: 올리기는 열어 둔 채 지금 상태를 그대로 말하고 [크레딧 충전]
+//   used   무료 크레딧을 다 썼거나(web_free_exhausted) 크레딧이 0이거나(no_credits) 유효기간이 끝난(expired) 회원: 올리기는 열어 둔 채 지금 상태를 그대로 말하고 [크레딧 충전]
 //          (12-15 2차 — 예전에는 올리기 칸 전체를 '모두 썼어요' 한 장으로 갈아 끼웠고, 크레딧 0도 같은 말을 했다. G2 — 유효기간 끝도 같은 카드로 말한다)
-// 문구는 copy.ts(UPLOAD.offer · 막힘 안내 BLOCKED · FREE_USED, used 카드의 고르기는 offer-words.ts), 모양은 ui.ts, 칸은 Meter.
+// 문구는 copy.ts(UPLOAD.offer · 막힘 안내 BLOCKED · 10칸 읽어 주는 글 BAR, used 카드의 고르기는 offer-words.ts), 모양은 ui.ts, 칸은 Meter.
 
 import { SIGNUP_FREE_CREDITS } from "@/lib/plans";
-import { UPLOAD } from "@/lib/web-convert/copy";
+import { BAR, UPLOAD } from "@/lib/web-convert/copy";
+import { paidCells } from "@/lib/web-convert/free-display";
 import { kstMonthDay } from "@/lib/web-convert/kst-date";
 import { meterModel } from "@/lib/web-convert/meter";
 import { usedOfferWords, type UsedReason } from "@/lib/web-convert/offer-words";
@@ -80,7 +82,7 @@ export default function FreeOffer({ offer }: { offer: UploadOffer }) {
 
   if (offer.kind === "used") {
     // 한 줄 이유 + 풀이 — 고르는 규칙은 offer-words.ts(시험 있음)
-    const { title, body } = usedOfferWords(offer.reason, offer.credits);
+    const { title, body } = usedOfferWords(offer.reason);
     return (
       <section aria-labelledby="wc-offer" className={`mt-7 p-5 md:mt-8 md:p-6 ${surface.accent}`}>
         <div className="flex items-baseline justify-between gap-4">
@@ -96,16 +98,22 @@ export default function FreeOffer({ offer }: { offer: UploadOffer }) {
     );
   }
 
+  const cells = paidCells(offer.credits);
   return (
-    <section aria-label={t.paidLabel} className={`mt-7 flex items-center justify-between gap-4 px-5 py-4 md:mt-8 md:px-6 md:py-5 ${surface.card}`}>
-      <p className="flex items-baseline gap-2.5 text-sm text-zinc-600">
-        {t.paidLabel}
-        <b className="text-[22px] leading-7 font-semibold text-zinc-900 tabular-nums">{offer.credits}</b>
-      </p>
-      <p className="hidden text-sm text-zinc-500 md:block">{t.paidMid}</p>
-      <a href="/charge" className={`shrink-0 rounded-sm ${button.link} ${focus}`}>
-        {t.chargeShort}
-      </a>
+    <section aria-label={t.paidLabel} className={`mt-7 px-5 py-4 md:mt-8 md:px-6 md:py-5 ${surface.card}`}>
+      <div className="flex items-center justify-between gap-4">
+        <p className="flex items-baseline gap-2.5 text-sm text-zinc-600">
+          {t.paidLabel}
+          <b className="text-[22px] leading-7 font-semibold text-zinc-900 tabular-nums">{offer.credits}</b>
+        </p>
+        <p className="hidden text-sm text-zinc-500 md:block">{t.paidMid}</p>
+        <a href="/charge" className={`shrink-0 rounded-sm ${button.link} ${focus}`}>
+          {t.chargeShort}
+        </a>
+      </div>
+      {cells !== null && (
+        <Meter model={meterModel({ total: cells, left: offer.credits })} label={BAR.meterLeftPaid(cells, offer.credits)} className="mt-3" />
+      )}
     </section>
   );
 }

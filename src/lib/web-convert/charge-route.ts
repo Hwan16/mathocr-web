@@ -2,7 +2,8 @@
 // 화면(ConvertApp)은 이 결정을 그대로 따른다. 이동 주소는 **고정 문자열 둘뿐**이다 — 받은 주소·쿼리를 이어 붙이지 않는다(바깥 사이트로 튀는 구멍 금지).
 //
 // 사용자 결정(12-26):
-//   · 웹 무료 한도(10문제)만 다 쓰고 크레딧이 남은 사람은 옮기지 않는다 — 지금의 'PC 프로그램에서 쓰기' 화면을 유지한다(남은 크레딧을 두고 결제하라면 불만).
+//   · 크레딧이 남은 사람은 옮기지 않는다(남은 크레딧을 두고 결제하라면 불만). 2026-12-28 웹 누적 한도 폐지로 '무료는 다 썼는데 크레딧이 남은' 상태는 없어졌다 —
+//     비결제 회원의 '무료 소진'은 크레딧 0과 같은 말이다. 이 규칙은 크레딧만 본다.
 //   · 결제 회원이 크레딧 0개가 된 경우는 옮긴다.
 //   · 마지막 무료로 방금 변환한 결과 화면은 옮기지 않는다(파일을 받아야 한다) — 대신 그 화면의 주 버튼이 [충전하고 계속 변환하기](chargeHref prop).
 // 이 파일은 /charge 쪽을 아무 데로도 자동으로 보내지 않는다(되돌아가기 주소를 받지 않는다) — 무한 이동이 생길 수 없다.
@@ -24,7 +25,7 @@ export type ChargeState =
  * 크레딧이 바닥났나 — 서버가 로그인을 확인한 상태(status === "ok")이고 크레딧이 0 이하일 때만 true.
  * me 를 모르거나(null·아직 확인 전) 실패·로그아웃이면 false(모르는 사람을 결제 화면으로 끌고 가지 않는다).
  * 웹 변환이 꺼져 있으면(enabled === false) false — 충전해도 웹에서 계속할 수 없으니 '웹 변환을 잠시 멈췄어요' 안내가 맞다.
- * 웹 무료 한도만 소진되고 크레딧이 남은 경우(credits > 0)·만료됐지만 크레딧이 남은 경우도 false 다.
+ * 크레딧이 남아 있으면(credits > 0) 만료됐어도 false 다.
  * 크레딧이 유한한 숫자가 아니면(NaN·±Infinity·없음) 모르는 값이라 false — resultChargeHref 와 같은 기준이다(12-26 수정 라운드 1).
  */
 export function outOfCredits(state: ChargeState): boolean {
@@ -82,7 +83,7 @@ export function resultChargeHref(state: ChargeState, remainingCredits: number | 
 /** 자동 이동이 일어난 자리 — 계측 이벤트 web_charge_redirect 의 from 값이기도 하다 */
 export type ChargeRedirectFrom = "new_doc" | "open" | "blocked";
 
-/** 막힘 안내 중 이동 대상: 크레딧 없음·웹 무료 소진(크레딧도 0일 때만 outOfCredits 가 true). 크레딧이 조금 남은 모자람(insufficient)은 여기 오지 않는다 */
+/** 막힘 안내 중 이동 대상: 크레딧 없음·무료 크레딧 소진(크레딧이 0일 때만 outOfCredits 가 true). 크레딧이 조금 남은 모자람(insufficient)은 여기 오지 않는다 */
 const REDIRECTING_BLOCKS: readonly string[] = ["no_credits", "web_free_exhausted"];
 
 export interface ChargeRedirectInput {
@@ -126,7 +127,7 @@ export function chargeRedirect(input: ChargeRedirectInput): string | null {
  * 막힘이 '서버가 방금 크레딧이 없다고 답해서' 생긴 것인가 — 맞으면 이 화면이 들고 있는 me 는 낡았을 수 있다(다른 탭·PC 앱이 크레딧을 먼저 썼다).
  * 그래서 이동 여부를 정하기 전에 서버에서 최신 /me 를 받아 그 값으로 정한다(받지 못하면 옮기지 않고 안내만 둔다).
  * serverCode 는 서버 응답에서 온 이유 글자(없으면 화면이 가진 me 로 정한 막힘 — 그때는 지금 아는 값으로 곧바로 정해도 된다).
- * 웹 무료만 소진되고 크레딧이 남은 경우는 최신 me 가 크레딧을 > 0 으로 말하므로 옮기지 않는다(사용자 결정).
+ * 최신 me 가 크레딧이 남았다고 말하면(> 0) 옮기지 않는다(사용자 결정).
  */
 export function serverReportedOutOfCredits(code: string, serverCode: string | undefined): boolean {
   return serverCode !== undefined && REDIRECTING_BLOCKS.includes(code);

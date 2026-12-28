@@ -1,4 +1,4 @@
-// 웹 변환 화면의 첫 상태 — 잔액·만료·결제 여부·웹 무료 남은 수·파일함 설정·켜짐 여부(설계서 §2-3·부록 B).
+// 웹 변환 화면의 첫 상태 — 잔액·만료·결제 여부·무료 칸·파일함 설정·켜짐 여부(설계서 §2-3·부록 B).
 
 import { NextResponse } from "next/server";
 
@@ -6,12 +6,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { claimSignupCredits } from "@/lib/signup-credits";
 import { isWebConvertDisabled, isWebConvertDisabledForVisitor } from "@/lib/service-flags";
 import { getCookieAuthUser } from "@/lib/supabase/cookie-auth";
-import {
-  WEB_FREE_PROBLEM_LIMIT,
-  WEB_MAX_PROBLEMS,
-  WEB_RATE_ME,
-  WEB_RATE_WINDOW_MS,
-} from "@/lib/web-convert/limits";
+import { webFreeDisplay } from "@/lib/web-convert/free-display";
+import { WEB_MAX_PROBLEMS, WEB_RATE_ME, WEB_RATE_WINDOW_MS } from "@/lib/web-convert/limits";
 import {
   isAdminAccount,
   isExpired,
@@ -19,7 +15,6 @@ import {
   loadHasWebConversion,
   loadPaidStatus,
   loadWebProfile,
-  webFreeRemaining,
 } from "@/lib/web-convert/server/account";
 import { WEB_MESSAGES, webError } from "@/lib/web-convert/server/http";
 
@@ -66,6 +61,8 @@ export async function GET() {
   }
 
   const fileBoxEnabled = profile.file_box_enabled ?? true;
+  // 무료 칸은 남은 크레딧 그대로(비결제 1~15). 결제 회원과 크레딧 16개 이상은 null — 결제 회원의 1~10 칸은 화면이 크레딧으로 그린다
+  const freeCells = webFreeDisplay(paid, profile.credits);
   return NextResponse.json(
     {
       logged_in: true,
@@ -75,9 +72,8 @@ export async function GET() {
       expires_at: profile.expires_at,
       expired: isExpired(profile.expires_at),
       paid,
-      web_free_limit: WEB_FREE_PROBLEM_LIMIT,
-      // 결제 회원은 한도가 없다
-      web_free_remaining: paid ? null : webFreeRemaining(profile.web_free_used),
+      web_free_limit: freeCells.limit,
+      web_free_remaining: freeCells.remaining,
       file_box: { enabled: fileBoxEnabled, needs_choice: fileBoxEnabled && !profile.file_box_choice_at },
       // 꺼 둔 동안에도 관리자에게는 켜진 것으로(확인용)
       enabled: !disabled || (await isAdminAccount(user.id)),

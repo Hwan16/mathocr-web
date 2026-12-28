@@ -2210,8 +2210,8 @@ export default function ConvertApp() {
     // 막힌 화면에서도 남아 있는 지난 결과는 받을 수 있다
     const extra = current.back ? undefined : pastCard;
 
+    // 결제 안 한 회원이 크레딧을 다 쓴 화면 — 웹 누적 한도가 없어(2026-12-28) '남은 크레딧은 PC 프로그램에서' 갈래는 없다
     if (code === "web_free_exhausted") {
-      const credits = me?.status === "ok" ? me.me.credits : 0;
       return (
         <StateNotice
           icon="used"
@@ -2221,35 +2221,16 @@ export default function ConvertApp() {
           body={
             <>
               {current.afterConvert && <span className="mb-1 block font-medium text-zinc-900">{FREE_USED.keepResult}</span>}
-              {credits > 0 ? FREE_USED.useInApp(credits) : BLOCKED[code].body}
+              {BLOCKED[code].body}
             </>
           }
           actions={
             <>
-              {credits > 0 ? (
-                // 남은 무료가 있으면 프로그램이 주 버튼 — 휴대폰은 설치할 수 없어 나에게 보내기
-                <div className="flex w-full flex-col gap-2.5 pointer-fine:w-auto pointer-fine:flex-row">
-                  <a
-                    href="/start"
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => trackEvent("web_app_card_click", { location: "web_free_used", method: "link" })}
-                    className={`btn-primary hidden ${button.md} pointer-fine:inline-block`}
-                  >
-                    {APP_PROMO.cta}
-                  </a>
-                  <SendToMeButton location="web_free_used" className="pointer-fine:hidden" />
-                  {charge(false, FREE_USED.charge)}
-                </div>
-              ) : (
-                <>
-                  {charge(true, FREE_USED.charge)}
-                  <a href="/files" className={`btn-outline inline-flex items-center justify-center gap-2 ${button.md}`}>
-                    <FolderIcon size={18} />
-                    {FREE_USED.files}
-                  </a>
-                </>
-              )}
+              {charge(true, FREE_USED.charge)}
+              <a href="/files" className={`btn-outline inline-flex items-center justify-center gap-2 ${button.md}`}>
+                <FolderIcon size={18} />
+                {FREE_USED.files}
+              </a>
               {back}
             </>
           }

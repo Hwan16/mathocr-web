@@ -4,7 +4,8 @@
 //   안 골랐다  문제를 골라 주세요 · 남은 무료 칸 · (꺼진) [변환하기]
 //   한도 안    이번 변환 9문제 (무료) · 이번 변환 칸 + 남는 칸 · [9문제 변환하기 →]
 //   한도 초과  7문제를 골랐어요 · 무료는 6문제 남음 · 넘은 칸 + 빨강 이유 · [모두 빼고 다시 고르기] [꺼진 변환하기]
-//   결제 회원  이번 변환 9크레딧 · 변환하면 크레딧 179 남아요 · 그림은 크레딧이 들지 않아요 (칸 없음)
+//   결제 회원  이번 변환 9크레딧 · 변환하면 크레딧 179 남아요 · 그림은 크레딧이 들지 않아요 (칸은 크레딧 1~10개일 때만 10칸)
+//   무료 칸은 비결제 크레딧 1~15, 16개 이상이면 칸 없이 결제 회원과 같은 말(2026-12-28)
 //   계정 막힘  9문제를 골랐어요 · 크레딧 유효기간이 끝났어요(웹 무료 소진·크레딧 0 도 같은 모양, 이유만 다름) [크레딧 충전] · 꺼진 [변환하기] (12-15 G1)
 //              무료 칸·남는 수·'빼면'은 말하지 않는다 — 문구는 bar-words.ts(시험 bar-blocked.test.ts)
 // 숫자·상태는 lib/web-convert/bar-model.ts(시험 있음), 문구는 copy.ts BAR, 모양은 ui.ts.
@@ -12,9 +13,10 @@
 // 자동으로 골랐다는 안내(autoNotice)와 그리기 안내는 이 막대가 아니라 문제 확인 본문·도구줄에 둔다(방향서 §5-5).
 
 import type { ReactNode } from "react";
+import { SIGNUP_FREE_CREDITS } from "@/lib/plans";
 import { barModel, type BarBlock, type BarModel } from "@/lib/web-convert/bar-model";
-import { blockedBarWords } from "@/lib/web-convert/bar-words";
-import { BAR, CHECK, WEB_FREE_PROBLEMS } from "@/lib/web-convert/copy";
+import { blockedBarWords, meterLabel } from "@/lib/web-convert/bar-words";
+import { BAR, CHECK } from "@/lib/web-convert/copy";
 import { WEB_MAX_PROBLEMS } from "@/lib/web-convert/limits";
 import type { LimitInput } from "@/lib/web-convert/selection";
 import ActionBar from "./ActionBar";
@@ -44,13 +46,6 @@ function strongLine(m: BarModel): ReactNode {
   );
 }
 
-function meterLabel(m: BarModel): string {
-  const left = m.left ?? 0;
-  if (m.kind === "over") return BAR.meterOver(left, m.overBy);
-  if (m.kind === "ok") return BAR.meterPick(m.picked, m.after ?? 0);
-  return BAR.meterLeft(m.meter ? m.meter.cells.length : 0, left);
-}
-
 /**
  * 막힌 계정(웹 무료 소진·크레딧 0·유효기간 끝)의 둘째 줄 — 맨 위 카드·막힘 안내와 같은 이유 한 줄 + [크레딧 충전].
  * 무료 칸·'무료 N문제 남음'·'변환하면 … 남아요'·'N문제를 빼면'은 이 계정에선 거짓이라 말하지 않는다. 세 상태가 같은 모양이다.
@@ -72,7 +67,7 @@ function blockedLine(block: NonNullable<BarModel["block"]>): ReactNode {
 
 function weakLine(m: BarModel): ReactNode {
   if (m.block) return blockedLine(m.block);
-  const meter =m.meter ? <Meter model={m.meter} label={meterLabel(m)} className="w-[150px] shrink-0 md:w-[210px]" /> : null;
+  const meter = m.meter ? <Meter model={m.meter} label={meterLabel(m)} className="w-[150px] shrink-0 md:w-[210px]" /> : null;
 
   let message: ReactNode;
   if (m.kind === "over") {
@@ -147,7 +142,7 @@ export default function CheckBar({
 
   // 로그인 전: 고른 수 + '가입하면 10문제까지 무료로 변환돼요'. 한 번에 최대를 넘으면 로그인 후와 같이 이유를 말하고 막는다
   const title: ReactNode = guest && m.kind === "ok" ? BAR.picked(m.picked) : strongLine(m);
-  const meta: ReactNode = guest && m.kind !== "over" ? <span>{BAR.guestFree(WEB_FREE_PROBLEMS)}</span> : weakLine(m);
+  const meta: ReactNode = guest && m.kind !== "over" ? <span>{BAR.guestFree(SIGNUP_FREE_CREDITS)}</span> : weakLine(m);
   const label = guest ? BAR.guestConvert : m.picked === 0 ? BAR.convertEmpty : BAR.convert(m.picked);
 
   return (

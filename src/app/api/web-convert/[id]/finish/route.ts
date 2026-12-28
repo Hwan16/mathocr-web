@@ -6,9 +6,9 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { notifyConversionStopped } from "@/lib/provider-outage-store";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getCookieAuthUser } from "@/lib/supabase/cookie-auth";
+import { webFreeDisplay } from "@/lib/web-convert/free-display";
 import { WEB_RATE_FINISH, WEB_RATE_WINDOW_MS } from "@/lib/web-convert/limits";
 import { isAllowedWebOrigin } from "@/lib/web-convert/origin";
-import { webFreeRemaining } from "@/lib/web-convert/server/account";
 import { UUID_RE, WEB_MESSAGES, isRecord, readJson, webError } from "@/lib/web-convert/server/http";
 import { settleWebConversion } from "@/lib/web-convert/server/settle";
 
@@ -60,8 +60,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const common = {
     remaining_credits: result.new_credits,
-    // 시작 때 무료로 판정한 변환만 남은 무료 수를 알려 준다(결제 여부를 다시 조회하지 않는다)
-    web_free_remaining: result.web_free_reserved > 0 ? webFreeRemaining(result.web_free_used) : null,
+    // 시작 때 무료로 판정한 변환만 남은 무료 칸을 알려 준다(결제 여부를 다시 조회하지 않는다). 칸은 정산 뒤 남은 크레딧(16개부터 null)
+    web_free_remaining: result.web_free_reserved > 0 ? webFreeDisplay(false, result.new_credits).remaining : null,
     ...(reason === "breaker" && result.provider_outage ? { provider_outage: true } : {}),
   };
   return result.pending

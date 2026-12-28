@@ -3,7 +3,7 @@
 
 import type { AccountGuard } from "@/lib/web-convert/browser/account-guard";
 import type { BlockCode } from "@/lib/web-convert/copy";
-import { WEB_MAX_PROBLEMS } from "../../lib/web-convert/limits.ts";
+import { WEB_FREE_PROBLEM_LIMIT, WEB_MAX_PROBLEMS } from "../../lib/web-convert/limits.ts";
 
 export interface Me {
   logged_in: true;
@@ -17,8 +17,9 @@ export interface Me {
   expires_at: string | null;
   expired: boolean;
   paid: boolean;
+  /** 무료 칸 전체 수(10 또는 15) */
   web_free_limit: number;
-  /** 결제 회원은 null(한도 없음) */
+  /** 남은 무료 칸(비결제 크레딧 0~15). 결제 회원과 크레딧 16개 이상 비결제는 null — 칸 없이 크레딧으로 말한다 */
   web_free_remaining: number | null;
   file_box?: { enabled: boolean; needs_choice: boolean };
   /** 웹 변환 켜짐 여부(켜짐 스위치) */
@@ -67,9 +68,10 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeState> {
     const body = (await res.json().catch(() => ({}))) as Partial<Omit<Me, "logged_in" | "user_id">> & { logged_in?: boolean; user_id?: unknown };
     if (res.status === 401 || body.logged_in === false) return { status: "logged_out", enabled: body.enabled !== false };
     const paid = body.paid === true;
-    const remaining = typeof body.web_free_remaining === "number" ? body.web_free_remaining : null;
-    // 비결제 회원에게 남은 수가 없으면 이상한 응답이다
-    if (typeof body.credits !== "number" || (!paid && remaining === null)) return { status: "error" };
+    const remaining = body.web_free_remaining;
+    // 무료 칸 열쇠는 늘 있어야 한다 — null(결제 회원·크레딧 16개 이상)이거나 유한한 숫자. 없거나 다른 모양이면 이상한 응답이다
+    const readable = remaining === null || (typeof remaining === "number" && Number.isFinite(remaining));
+    if (typeof body.credits !== "number" || !readable) return { status: "error" };
     return {
       status: "ok",
       me: {
@@ -79,7 +81,8 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeState> {
         expires_at: body.expires_at ?? null,
         expired: body.expired === true,
         paid,
-        web_free_limit: body.web_free_limit ?? 0,
+        // 칸 수가 비었거나 0 이하·숫자가 아니면 기본 10칸 — 올리기 카드가 0칸을 그리지 않게
+        web_free_limit: typeof body.web_free_limit === "number" && body.web_free_limit > 0 ? body.web_free_limit : WEB_FREE_PROBLEM_LIMIT,
         web_free_remaining: paid ? null : remaining,
         file_box: body.file_box,
         enabled: body.enabled !== false,

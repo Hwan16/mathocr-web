@@ -23,7 +23,7 @@ const { default: FromWebNotice } = await import("./FromWebNotice.tsx");
 const { default: ContinueOnWebButton } = await import("./ContinueOnWebButton.tsx");
 const { default: NewConvertButton, NEW_CONVERT_HREF } = await import("../NewConvertButton.tsx");
 const { default: DashboardWebBox, DASHBOARD_WEB_BOX, welcomeBox } = await import("../DashboardWebBox.tsx");
-const { RESULT, WEB_LINKS, WEB_FREE_PROBLEMS } = await import("../../lib/web-convert/copy.ts");
+const { RESULT, WEB_LINKS } = await import("../../lib/web-convert/copy.ts");
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(HERE, "..", "..");
@@ -33,9 +33,10 @@ const render = <P extends object>(Component: ComponentType<P>, props: P) => rend
 
 // ───────────────────────── FromWebNotice ─────────────────────────
 
-test("FromWebNotice: web_free(무료 N문제를 모두 썼어요…)·web 모두 2026-12-26 승인된 문장 — 값은 글자로 쓰이지 않는다", () => {
+test("FromWebNotice: web_free(무료 크레딧을 모두 썼어요…, 2026-12-28 — 숫자 없음)·web(2026-12-26 승인) 문장 — 주소의 값은 글자로 쓰이지 않는다", () => {
   const free = render(FromWebNotice, { from: "web_free" });
-  assert.ok(free.includes(`무료 ${WEB_FREE_PROBLEMS}문제를 모두 썼어요. 충전하면 웹에서 계속 변환할 수 있어요.`), free);
+  assert.ok(free.includes("무료 크레딧을 모두 썼어요. 충전하면 웹에서 계속 변환할 수 있어요."), free);
+  assert.ok(free.includes(WEB_LINKS.chargeNotice.web_free), "문구는 copy.ts 에서");
   assert.ok(free.includes("<p "), "한 줄 안내 한 개");
   const paid = render(FromWebNotice, { from: "web" });
   assert.ok(paid.includes("크레딧을 모두 썼어요. 충전하면 웹에서 계속 변환할 수 있어요."), paid);

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createAccountGuard } from "../../lib/web-convert/browser/account-guard.ts";
-import { WEB_MAX_PROBLEMS } from "../../lib/web-convert/limits.ts";
+import { WEB_FREE_PROBLEM_LIMIT, WEB_MAX_PROBLEMS } from "../../lib/web-convert/limits.ts";
 import { fetchMe, limitFreeRemaining, parseUserId, reconcileFreeLimit, type MeState } from "./api.ts";
 
 const USER = "0b6c1a52-7f0e-4c58-9a57-3f6d2f6e1c10";
@@ -52,6 +52,57 @@ test("N1: me 200 에 user_id 가 있으면 계정 번호로 쓴다", async () =>
     assert.equal(state.status === "ok" && state.me.credits, 15);
   } finally {
     net.restore();
+  }
+});
+
+// 2026-12-28: 비결제 크레딧 16개 이상은 web_free_remaining 이 null 이다 — 열쇠는 있어야 한다(없거나 다른 모양이면 이상한 응답)
+test("web_free_remaining: 열쇠가 있고 null 이거나 유한한 숫자면 받는다 — 비결제 16개 이상(null)도 오류가 아니다", async () => {
+  const read = async (patch: Record<string, unknown>) => {
+    const net = fakeFetch([{ status: 200, body: body({ user_id: USER, ...patch }) }]);
+    try {
+      return await fetchMe();
+    } finally {
+      net.restore();
+    }
+  };
+  const many = await read({ credits: 500, web_free_limit: 10, web_free_remaining: null });
+  assert.equal(many.status, "ok", "비결제 16개 이상은 결제 회원과 같은 막대를 본다(오류 아님)");
+  assert.deepEqual(many.status === "ok" && [many.me.paid, many.me.credits, many.me.web_free_remaining], [false, 500, null]);
+  const free = await read({ credits: 12, web_free_limit: 15, web_free_remaining: 12 });
+  assert.deepEqual(free.status === "ok" && [free.me.web_free_limit, free.me.web_free_remaining], [15, 12]);
+  const paid = await read({ paid: true, web_free_remaining: null });
+  assert.deepEqual(paid.status === "ok" && [paid.me.paid, paid.me.web_free_remaining], [true, null]);
+  const paidNumber = await read({ paid: true, web_free_remaining: 5 });
+  assert.equal(paidNumber.status === "ok" && paidNumber.me.web_free_remaining, null, "결제 회원은 늘 null");
+});
+
+test("web_free_limit: 비었거나 0 이하·숫자가 아니면 기본 칸 수(10) — 올리기 카드가 0칸을 그리지 않는다", async () => {
+  for (const bad of [undefined, null, 0, -5, "15", {}]) {
+    const net = fakeFetch([{ status: 200, body: body({ user_id: USER, web_free_limit: bad, web_free_remaining: 3 }) }]);
+    try {
+      const state = await fetchMe();
+      assert.equal(state.status === "ok" && state.me.web_free_limit, WEB_FREE_PROBLEM_LIMIT, JSON.stringify(bad));
+    } finally {
+      net.restore();
+    }
+  }
+});
+
+test("web_free_remaining: 열쇠가 없거나 다른 모양이면 error — 값을 지어내지 않는다(결제 회원도)", async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  for (const paid of [false, true]) {
+    for (const bad of ["5", "", true, {}, [], [5]]) bodies.push(body({ paid, web_free_remaining: bad }));
+    const omitted = body({ paid }) as Record<string, unknown>;
+    delete omitted.web_free_remaining;
+    bodies.push(omitted);
+  }
+  for (const reply of bodies) {
+    const net = fakeFetch([{ status: 200, body: reply }]);
+    try {
+      assert.deepEqual(await fetchMe(), { status: "error" }, JSON.stringify(reply));
+    } finally {
+      net.restore();
+    }
   }
 });
 

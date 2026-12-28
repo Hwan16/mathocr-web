@@ -8,14 +8,20 @@
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { describe, test } from "node:test";
+import { createElement, type ReactNode } from "react";
 import type { Me } from "../../app/convert/api.ts";
 import * as gate from "../../app/convert/gate.ts";
 import { barModel } from "./bar-model.ts";
+import type { LimitInput } from "./selection.ts";
 
-// copy.ts 는 plans.ts 의 확장자 없는 import 때문에 Node 가 바로 못 연다 — 라우트 시험과 같은 로더로 푼다(앱 빌드에는 쓰이지 않는다)
-register("./server/test-support/loader.mjs", import.meta.url);
+// copy.ts 는 plans.ts 의 확장자 없는 import 때문에 Node 가 바로 못 연다, 화면 조각(.tsx)도 마찬가지 — 화면 시험용 로더(라우트 시험 로더 + TSX)로 푼다(앱 빌드에는 쓰이지 않는다)
+register("../../components/home/test-support/tsx-loader.mjs", import.meta.url);
 const { BAR, BLOCKED } = await import("./copy.ts");
 const words = await import("./bar-words.ts");
+const SERVER_RENDERER = "react-dom/server";
+const { renderToStaticMarkup } = (await import(SERVER_RENDERER)) as { renderToStaticMarkup: (element: ReactNode) => string };
+const { default: CheckBar } = await import("../../components/convert/CheckBar.tsx");
+const { meter } = await import("../../components/convert/ui.ts");
 
 const me = (over: Partial<Me> = {}): Me => ({
   logged_in: true,
@@ -33,10 +39,13 @@ const me = (over: Partial<Me> = {}): Me => ({
   ...over,
 });
 
-/** d1·c1 와 같은 세 계정 — 무료 소진(크레딧은 남음)·크레딧 0·유효기간 끝(무료도 남아 있어 옛 막대가 '(무료)'를 말하던 계정) */
+/**
+ * d1·c1 와 같은 세 계정 — 비결제 크레딧 0(무료 소진)·결제 회원 크레딧 0·유효기간 끝(무료도 남아 있어 옛 막대가 '(무료)'를 말하던 계정).
+ * 2026-12-28 부터 웹 누적 한도가 없어 '크레딧은 남았는데 무료 소진'인 계정은 서버에서 나오지 않는다.
+ */
 const BLOCKED_ACCOUNTS = [
-  ["web_free_exhausted", me({ credits: 10, web_free_remaining: 0 })],
-  ["no_credits", me({ credits: 0, web_free_remaining: 5 })],
+  ["web_free_exhausted", me({ credits: 0, web_free_limit: 10, web_free_remaining: 0 })],
+  ["no_credits", me({ credits: 0, paid: true, web_free_remaining: null })],
   ["expired", me({ expired: true, credits: 14, web_free_remaining: 14 })],
 ] as const;
 
@@ -164,7 +173,9 @@ describe("막힘 코드 — gate.ts blockFromMe 와 같은 순서", () => {
 describe("막히지 않은 계정의 막대는 그대로", () => {
   const FINE: Array<[string, Me]> = [
     ["무료 15문제 남음", me()],
-    ["무료 6문제 남음(크레딧 6)", me({ credits: 6, web_free_remaining: 6 })],
+    ["무료 6문제 남음(크레딧 6)", me({ credits: 6, web_free_limit: 10, web_free_remaining: 6 })],
+    ["비결제 크레딧 40(칸 없음)", me({ credits: 40, web_free_limit: 10, web_free_remaining: null })],
+    ["결제 회원 크레딧 7(칸 10)", me({ paid: true, web_free_remaining: null, credits: 7 })],
     ["결제 회원 크레딧 188", me({ paid: true, web_free_remaining: null, credits: 188 })],
   ];
 
@@ -181,9 +192,73 @@ describe("막히지 않은 계정의 막대는 그대로", () => {
   }
 
   test("한도 안이면 변환할 수 있다(canConvert), 넘었거나 안 골랐으면 못 한다 — 옛 규칙 그대로", () => {
-    const account = me({ credits: 6, web_free_remaining: 6 });
+    const account = me({ credits: 6, web_free_limit: 10, web_free_remaining: 6 });
     assert.equal(barModel(account, 0).canConvert, false);
     assert.equal(barModel(account, 6).canConvert, true);
     assert.equal(barModel(account, 7).canConvert, false);
+  });
+});
+
+describe("칸의 읽어 주는 글(화면 낭독기) — 결제 회원은 '크레딧', 비결제는 '무료'", () => {
+  const paid7 = me({ paid: true, web_free_remaining: null, credits: 7 });
+  const label = (account: Me, picked: number) => words.meterLabel(barModel(account, picked));
+
+  test("결제 1~10 — 안 골랐을 때·고른 뒤·크레딧보다 더 골랐을 때", () => {
+    assert.equal(label(paid7, 0), "크레딧 10칸 중 7 남음");
+    assert.equal(label(paid7, 4), "이번 변환 4크레딧, 변환하면 크레딧 3 남음");
+    assert.equal(label(paid7, 9), "크레딧 7 남았는데 2문제 더 골랐음");
+    for (const picked of [0, 1, 7, 8, 40]) assert.doesNotMatch(label(paid7, picked), /무료/, `picked ${picked}`);
+  });
+
+  test("비결제 — 옛 문구 그대로(칸 수는 서버가 준 10·15)", () => {
+    const free12 = me({ credits: 12, web_free_limit: 15, web_free_remaining: 12 });
+    assert.equal(label(free12, 0), "무료 15문제 중 12문제 남음");
+    assert.equal(label(free12, 5), "이번 변환 5문제, 변환하면 무료 7문제 남음");
+    assert.equal(label(free12, 14), "무료 12문제 남았는데 2문제 더 골랐음");
+    const free6 = me({ credits: 6, web_free_limit: 10, web_free_remaining: 6 });
+    assert.equal(label(free6, 0), "무료 10문제 중 6문제 남음");
+  });
+
+  test("한 번 상한만 넘었을 때(넘은 칸 0개)는 '더 골랐음'이라고 말하지 않는다", () => {
+    const paidTiny = me({ paid: true, web_free_remaining: null, credits: 7, max_problems: 5 });
+    assert.equal(barModel(paidTiny, 6).reason, "per_run");
+    assert.equal(label(paidTiny, 6), "크레딧 10칸 중 7 남음");
+    const freeTiny = me({ credits: 12, web_free_limit: 15, web_free_remaining: 12, max_problems: 10 });
+    assert.equal(label(freeTiny, 11), "무료 15문제 중 12문제 남음");
+  });
+
+  test("칸이 없는 막대(크레딧 11개 이상 결제·16개 이상 비결제·막힘)는 빈 글", () => {
+    assert.equal(label(me({ paid: true, web_free_remaining: null, credits: 188 }), 3), "");
+    assert.equal(label(me({ credits: 40, web_free_limit: 10, web_free_remaining: null }), 3), "");
+    assert.equal(words.meterLabel(barModel(paid7, 3, "expired")), "");
+  });
+});
+
+describe("확인 막대(CheckBar) 실제 그리기 — 칸 수와 읽어 주는 글이 화면에 이어져 있다", () => {
+  const bar = (limit: LimitInput, picked: number) =>
+    renderToStaticMarkup(
+      createElement(CheckBar, { limit, picked, busy: false, checking: false, onConvert: () => {}, onClearSelection: () => {} }),
+    );
+  const meterLabels = (html: string) => [...html.matchAll(/role="img" aria-label="([^"]*)"/g)].map((m) => m[1]);
+  const cellCount = (html: string) => html.split(meter.cell).length - 1;
+
+  test("결제 회원 7크레딧 — 10칸, 읽어 주는 글은 '크레딧'", () => {
+    const account = me({ paid: true, web_free_limit: 10, web_free_remaining: null, credits: 7 });
+    const idle = bar(account, 0);
+    assert.deepEqual(meterLabels(idle), ["크레딧 10칸 중 7 남음"]);
+    assert.equal(cellCount(idle), 10);
+    assert.deepEqual(meterLabels(bar(account, 3)), ["이번 변환 3크레딧, 변환하면 크레딧 4 남음"]);
+  });
+
+  test("비결제 12크레딧 — 15칸, 읽어 주는 글은 '무료'", () => {
+    const html = bar(me({ credits: 12, web_free_limit: 15, web_free_remaining: 12 }), 0);
+    assert.deepEqual(meterLabels(html), ["무료 15문제 중 12문제 남음"]);
+    assert.equal(cellCount(html), 15);
+  });
+
+  test("결제 회원 11크레딧 — 칸 없음", () => {
+    const html = bar(me({ paid: true, web_free_limit: 10, web_free_remaining: null, credits: 11 }), 0);
+    assert.deepEqual(meterLabels(html), []);
+    assert.equal(cellCount(html), 0);
   });
 });

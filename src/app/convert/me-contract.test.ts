@@ -105,9 +105,9 @@ describe("서버 me 200 → 화면 Me", () => {
     assert.equal(me.user_id, userId, "서버가 쿠키로 확인한 계정 번호가 그대로 와야 한다");
     assert.match(me.user_id ?? "", /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, "소문자 UUID");
     for (const key of SORTED_ME_KEYS) assert.deepEqual(me[key as keyof Me], body[key], key);
-    // 2026-12-27 정책(D-071): 웹 무료 10문제·한 번에 30문제 — 서버가 실제로 준 값이 화면까지 그대로 온다
-    assert.equal(me.web_free_limit, 10);
-    assert.equal(me.web_free_remaining, 7);
+    // 2026-12-28: 비결제의 칸은 남은 크레딧 — 15크레딧이면 15칸(웹에서 쓴 3은 영향 없음). 서버가 실제로 준 값이 화면까지 그대로 온다
+    assert.equal(me.web_free_limit, 15);
+    assert.equal(me.web_free_remaining, 15);
     assert.equal(me.max_problems, 30);
     assert.equal(me.web_converted, false);
     assert.equal(me.app_converted, false);
@@ -193,7 +193,15 @@ describe("서버 me 200 → 화면 Me", () => {
     assert.equal(okMe(await fetchMe()).app_converted, null, "형식이 틀리면 믿지 않는다");
   });
 
-  test("결제 회원: web_free_remaining 은 null(한도 없음)로 이어진다", async () => {
+  test("비결제 크레딧 16개 이상: 서버가 null 을 주고 화면은 오류 없이 ok — 결제 회원과 같은 막대(2026-12-28)", async () => {
+    signIn(seedUser({ credits: 40 }));
+    const { raw } = bridge();
+    const me = okMe(await fetchMe());
+    assert.equal(raw[0].json!.web_free_remaining, null);
+    assert.deepEqual([me.paid, me.credits, me.web_free_limit, me.web_free_remaining], [false, 40, 10, null]);
+  });
+
+  test("결제 회원: web_free_remaining 은 null(칸 없음)로 이어진다", async () => {
     signIn(seedUser({ paid: true, webFreeUsed: 15 }));
     const { raw } = bridge();
     const me = okMe(await fetchMe());
@@ -202,8 +210,8 @@ describe("서버 me 200 → 화면 Me", () => {
     assert.equal(me.web_free_remaining, null);
   });
 
-  test("무료를 다 쓴 회원: 남은 수 0 이 그대로 이어진다(null 로 오해하지 않는다)", async () => {
-    signIn(seedUser({ webFreeUsed: 15 }));
+  test("크레딧을 다 쓴 비결제 회원: 남은 수 0 이 그대로 이어진다(null 로 오해하지 않는다)", async () => {
+    signIn(seedUser({ credits: 0, webFreeUsed: 15 }));
     bridge();
     const me = okMe(await fetchMe());
     assert.equal(me.web_free_remaining, 0);
@@ -375,9 +383,11 @@ describe("개발용 가짜 응답(dev-mock.ts)이 서버 모양을 따른다", (
       paid: (me) => assert.deepEqual([me.paid, me.web_free_remaining], [true, null]),
       paid0: (me) => assert.deepEqual([me.paid, me.credits, me.web_free_remaining], [true, 0, null]),
       used3: (me) => assert.deepEqual([me.web_free_remaining, me.web_converted], [7, true]),
-      appused: (me) => assert.deepEqual([me.credits, me.web_free_remaining, me.app_converted], [3, 10, true]),
-      exhausted: (me) => assert.equal(me.web_free_remaining, 0),
-      exhausted0: (me) => assert.deepEqual([me.credits, me.web_free_remaining], [0, 0]),
+      appused: (me) => assert.deepEqual([me.credits, me.web_free_remaining, me.app_converted], [3, 3, true]),
+      free12: (me) => assert.deepEqual([me.web_free_limit, me.web_free_remaining], [15, 12]),
+      many: (me) => assert.deepEqual([me.paid, me.credits, me.web_free_remaining], [false, 40, null]),
+      paid7: (me) => assert.deepEqual([me.paid, me.credits, me.web_free_remaining], [true, 7, null]),
+      exhausted: (me) => assert.deepEqual([me.credits, me.web_free_remaining], [0, 0]),
       nocredits: (me) => assert.equal(me.credits, 0),
       expired: (me) => assert.equal(me.expired, true),
       disabled: (me) => assert.equal(me.enabled, false),

@@ -1,7 +1,8 @@
 // 문제 확인 아래 막대가 어떤 상태인지(안 골랐다·한도 안·한도 초과 × 무료·결제) — 설계 방향서 §5-7.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { barModel } from "./bar-model.ts";
+import { webFreeDisplay } from "./free-display.ts";
 import type { LimitInput } from "./selection.ts";
 
 const free = (left: number, credits = left): LimitInput => ({ credits, paid: false, web_free_remaining: left, max_problems: 30 });
@@ -25,12 +26,82 @@ test("무료·한도 안 — 이번 변환 칸 4 + 남는 칸 6, 변환 뒤 무�
   assert.equal(m.meter?.cells.filter((c) => c === "after").length, 6);
 });
 
-// 가입 15 → 10(D-071): 크레딧 15를 가진 전환 전 가입자도 웹에서는 10까지 — 11문제를 고르면 '웹 무료' 이유로 막힌다
-test("비결제·크레딧 15·웹 0 사용 — 10문제까지 고를 수 있고, 11문제는 웹 무료 이유로 막힌다", () => {
-  const ok = barModel({ credits: 15, paid: false, web_free_remaining: 10, max_problems: 30 }, 10);
-  assert.deepEqual([ok.kind, ok.after, ok.left], ["ok", 0, 10]);
-  const over = barModel({ credits: 15, paid: false, web_free_remaining: 10, max_problems: 30 }, 11);
-  assert.deepEqual([over.kind, over.reason, over.max, over.overBy], ["over", "web_free", 10, 1]);
+// 2026-12-28: 웹은 크레딧에서만 뺀다 — 서버(free-display.ts)가 주는 값을 그대로 넣어 본다
+const server = (paidAccount: boolean, credits: number, max_problems = 30): LimitInput => {
+  const cells = webFreeDisplay(paidAccount, credits);
+  return { credits, paid: paidAccount, web_free_limit: cells.limit, web_free_remaining: cells.remaining, max_problems };
+};
+const count = (m: ReturnType<typeof barModel>, kind: string) => m.meter?.cells.filter((c) => c === kind).length ?? 0;
+
+test("비결제·크레딧 15(전환 전 가입자) — 웹에서 15문제까지, 16번째부터 크레딧 부족", () => {
+  const ok = barModel(server(false, 15), 15);
+  assert.deepEqual([ok.kind, ok.after, ok.left], ["ok", 0, 15]);
+  assert.equal(ok.meter?.cells.length, 15);
+  const over = barModel(server(false, 15), 16);
+  assert.deepEqual([over.kind, over.max, over.overBy, over.canCharge], ["over", 15, 1, true]);
+});
+
+describe("A-3 표 — 막대의 칸(결제/비결제 × 크레딧 0·1·10·11·15·16)", () => {
+  // [결제, 크레딧, 칸 전체(없으면 null), 남은 칸(없으면 null)]
+  for (const [paidAccount, credits, total, left] of [
+    [false, 1, 10, 1],
+    [false, 10, 10, 10],
+    [false, 11, 15, 11],
+    [false, 15, 15, 15],
+    [false, 16, null, null],
+    [true, 1, 10, 1],
+    [true, 10, 10, 10],
+    [true, 11, null, null],
+    [true, 15, null, null],
+    [true, 16, null, null],
+  ] as const) {
+    test(`${paidAccount ? "결제" : "비결제"} ${credits}크레딧 → 칸 ${total ?? "없음"}`, () => {
+      const m = barModel(server(paidAccount, credits), 0);
+      assert.equal(m.meter === null ? null : m.meter.cells.length, total);
+      assert.equal(m.meterLeft, left);
+      assert.equal(count(m, "left"), left ?? 0);
+      // 결제 회원과 비결제 16개 이상은 크레딧 말투(paid), 비결제 0~15 는 무료 말투
+      assert.equal(m.paid, paidAccount || credits >= 16);
+    });
+  }
+
+  for (const paidAccount of [true, false]) {
+    test(`${paidAccount ? "결제" : "비결제"} 0크레딧 — 막힘이라 칸이 없다`, () => {
+      const m = barModel(server(paidAccount, 0), 3, paidAccount ? "no_credits" : "web_free_exhausted");
+      assert.equal(m.kind, "blocked");
+      assert.equal(m.meter, null);
+      assert.equal(m.meterLeft, null);
+    });
+  }
+
+  test("결제 7크레딧 — 이번 변환 4칸 + 남는 3칸, 변환 뒤 크레딧 3", () => {
+    const m = barModel(server(true, 7), 4);
+    assert.deepEqual([m.kind, m.after, count(m, "this"), count(m, "after"), count(m, "used")], ["ok", 3, 4, 3, 3]);
+  });
+
+  test("결제 7크레딧 9문제 — 넘은 칸 2개(충전 링크)", () => {
+    const m = barModel(server(true, 7), 9);
+    assert.deepEqual([m.kind, m.overBy, count(m, "this"), count(m, "over"), m.canCharge], ["over", 2, 7, 2, true]);
+  });
+
+  test("칸은 '지금 남은 크레딧'으로 정한다 — 결제 12크레딧에서 5개를 골라 7이 남아도 칸은 없다", () => {
+    const m = barModel(server(true, 12), 5);
+    assert.deepEqual([m.kind, m.after, m.meter], ["ok", 7, null]);
+  });
+
+  test("한 번 상한에 걸린 넘침(상한 5·크레딧 7·6개) — 넘은 칸이 0개", () => {
+    const m = barModel(server(true, 7, 5), 6);
+    assert.deepEqual([m.kind, m.reason, count(m, "over")], ["over", "per_run", 0]);
+  });
+
+  test("web_free_limit 이 없는 옛 값이면 칸은 10개", () => {
+    const m = barModel({ credits: 6, paid: false, web_free_remaining: 6, max_problems: 30 }, 0);
+    assert.equal(m.meter?.cells.length, 10);
+  });
+
+  test("로그인 전에 빌려 쓰는 한도(결제 모양·30크레딧)에는 칸이 없다", () => {
+    assert.equal(barModel({ credits: 30, paid: true, web_free_remaining: null, max_problems: 30 }, 3).meter, null);
+  });
 });
 
 test("무료·한도를 딱 맞게 고르면 ok(변환 뒤 0문제)", () => {

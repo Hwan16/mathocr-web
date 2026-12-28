@@ -38,16 +38,18 @@ export function emptyPages(count: number): PageBoxes[] {
 export interface LimitInput {
   credits: number;
   paid: boolean;
-  /** 서버는 결제 회원에게 null(한도 없음)을 준다 */
+  /** 남은 무료 칸(비결제 크레딧 0~15). 결제 회원·크레딧 16개 이상은 null — 칸 없이 크레딧만 본다 */
   web_free_remaining: number | null;
+  /** 무료 칸 전체 수(서버 값 10·15) — 없으면 10(막대의 칸 모델이 쓴다) */
+  web_free_limit?: number;
   max_problems: number;
 }
 
 export type LimitReason = "per_run" | "web_free" | "credits";
 
 /**
- * 화면에 '웹 무료 m문제 남음'으로 보여 줄 수. 결제 회원(한도 없음)은 null.
- * 크레딧이 그보다 적으면 크레딧 수 — 가입 무료를 프로그램에서 먼저 썼으면 웹 무료 한도만큼 남아 있지 않다.
+ * 화면에 '무료 m문제 남음'으로 보여 줄 수. 결제 회원과 칸이 없는 비결제(크레딧 16개 이상)는 null.
+ * 비결제의 칸은 남은 크레딧과 같은 값이 오지만, start 거절 뒤 화면이 값을 낮춘 경우(api.ts limitFreeRemaining)를 위해 크레딧과 작은 쪽을 쓴다.
  */
 export function webFreeLeft(me: LimitInput): number | null {
   if (me.paid || me.web_free_remaining === null) return null;

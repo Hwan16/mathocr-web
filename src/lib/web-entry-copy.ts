@@ -3,7 +3,7 @@
 // (public/llms.txt 와 도움말 본문처럼 상수를 가져올 수 없는 글은 각 파일에 있다.)
 // 웹 변환 화면(/convert)의 문구는 여기가 아니라 lib/web-convert/copy.ts 에 있다.
 
-import { WEB_FREE_PROBLEM_LIMIT } from "./web-convert/limits.ts";
+import { SIGNUP_FREE_CREDITS } from "./plans.ts";
 
 export const WEB_CONVERT_PATH = "/convert";
 
@@ -13,7 +13,8 @@ export const START_WEB_COPY = {
   title: "가입 완료! 이제 프로그램만 설치하면 돼요",
   headNotice: "PC 프로그램은 Windows에서 실행돼요. 설치 없이 써 보려면 웹에서 바로 변환해 보세요.",
   pcButton: "웹에서 바로 변환해 보기",
-  pcDescription: `설치 없이 ${WEB_FREE_PROBLEM_LIMIT}문제까지 한글 파일로 바로 변환해 볼 수 있어요`,
+  /** 2026-12-28: 웹 누적 한도가 없어 '몇 문제까지'를 뺐다(한도처럼 읽히는 말) */
+  pcDescription: "설치 없이 한글 파일로 바로 변환해 볼 수 있어요",
   mobileButton: "사진으로 바로 변환해 보기",
 };
 
@@ -28,7 +29,7 @@ export const HOME_WEB_COPY = {
   primary: "웹에서 바로 변환하기",
   primaryMobile: "사진으로 바로 변환하기",
   /** 주 버튼 바로 아래 가운데 한 줄 */
-  primaryNote: `설치 없이 브라우저에서 · 가입하면 ${WEB_FREE_PROBLEM_LIMIT}문제 무료`,
+  primaryNote: `설치 없이 브라우저에서 · 가입하면 ${SIGNUP_FREE_CREDITS}문제 무료`,
   /** 버튼 아래 캡션 — 부제(해설) 바로 밑 주 버튼이 웹으로 가므로, 해설은 프로그램 기능임을 분명히 한다 */
   caption: "해설 생성은 Windows 프로그램(10/11)에서 · 문제 속 그림은 크레딧 차감 없이",
 };
@@ -60,7 +61,7 @@ export const HOME_UPLOAD_COPY = {
   pickMobile: "사진·PDF 고르기",
   /** 칸 아래 한 줄 — 앞부분은 늘, 뒷부분(무료 안내)은 로그인하지 않은 사람에게만 */
   everywhere: "설치 없이 윈도우·맥·휴대폰 어디서나",
-  free: `가입하면 ${WEB_FREE_PROBLEM_LIMIT}문제 무료`,
+  free: `가입하면 ${SIGNUP_FREE_CREDITS}문제 무료`,
   /** 파일을 받아 /convert 로 넘어가는 동안 */
   loading: "시험지를 읽고 있어요",
 };
@@ -86,7 +87,7 @@ export const DOWNLOAD_GUIDE_LINK = "프로그램 사용법 보기";
 /** 홈 FAQ 새 항목(화면과 구조화 데이터에 함께 실린다 — lib/faqs.ts) */
 export const WEB_CONVERT_FAQ = {
   q: "설치 없이 웹에서도 변환할 수 있나요?",
-  a: `네. 홈페이지에서 시험지 PDF나 사진을 올리면 한글 파일로 변환해 드려요. 크레딧을 충전하기 전에는 웹에서 ${WEB_FREE_PROBLEM_LIMIT}문제까지 해 볼 수 있어요. 웹에서 쓰고 남은 무료 크레딧은 PC 프로그램에서도 쓸 수 있고, 충전하면 웹에서도 계속 쓸 수 있어요. 해설 영역 지정과 해설 생성은 PC 프로그램에서 돼요.`,
+  a: `네. 홈페이지에서 시험지 PDF나 사진을 올리면 한글 파일로 변환해 드려요. 가입하면 ${SIGNUP_FREE_CREDITS}문제를 무료로 변환해 볼 수 있어요. 크레딧은 웹과 PC 프로그램에서 함께 써요. 해설 영역 지정과 해설 생성은 PC 프로그램에서 돼요.`,
 };
 
 /** 맥에서도 되는지 묻는 항목 — 2026-12-27 초안(웹 변환이 열려 있을 때만. 꺼져 있으면 화면과 구조화 데이터 양쪽에서 빠진다 — lib/home-faq.ts) */

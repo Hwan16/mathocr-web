@@ -4,23 +4,25 @@
 // 서버(W5)가 아직 없어서 `window.fetch` 를 가로채 설계서 부록 B 모양으로 답한다. 가입·로그인·재발송도
 // 가로채므로 이 모드에서는 Supabase·외부 호출이 일어나지 않는다.
 //
-// 주소 뒤 시나리오: ?mock=free(기본)·paid·paid0(결제 회원 크레딧 0)·used3·appused(앱에서 먼저 씀)·exhausted·exhausted0(크레딧도 0)·nocredits·expired·
+// 주소 뒤 시나리오: ?mock=free(기본, 무료 10)·free12(전환 전 가입자, 칸 15)·many(비결제 40 — 칸 없음)·paid(188)·paid7(결제 회원 7개 — 10칸)·
+//   paid0(결제 회원 크레딧 0)·used3·appused(앱에서 먼저 씀)·exhausted(웹에서 다 씀, 크레딧 0)·nocredits(크레딧 0)·expired·
 //   disabled·daily·empty·offline·fail(2쪽부터 인식 실패)·down(모든 쪽 인식 실패)·guide(홈 '웹 사용법' 그림 캡처용 — 직접 만든 시험지 한 장에 맞춘 박스·결과)
-// 응답 모양은 서버 구현을 따른다: 결제 회원은 web_free_remaining null, 비로그인은 401 {logged_in:false}.
+// 응답 모양은 서버 구현을 따른다: 무료 칸(web_free_limit·web_free_remaining)은 서버와 같은 함수(free-display.ts)로 남은 크레딧에서 만든다
+// (결제 회원·크레딧 16개 이상은 null). 비로그인은 401 {logged_in:false}.
 //   ?login=1 로그인 상태로 시작, ?login=0 로그아웃, ?slow=1 문제 찾기를 느리게(진행 화면 확인용)
-// (guide 시나리오의 가입 무료 수만 lib/plans·limits 상수를 따른다 — 다른 시나리오의 15·12·8 은 시험에 쓰는 고정값)
+// (guide 시나리오의 가입 무료 수만 lib/plans 상수를 따른다 — 다른 시나리오의 숫자는 시험에 쓰는 고정값)
 // 가짜 로그인은 첫 시도에 '인증 전'(403), 두 번째부터 성공 — 인증 대기 화면을 볼 수 있게.
 
 //   ?files=ok 가짜 파일함이 보관을 받아 준다, ?files=ask '보관할까요?'를 먼저 묻는다(답하면 ok), ?files=disabled 꺼짐, ?files=rejected 서버가 변환 번호를 남의 것이라며 거절(403), ?files=off(기본) 503.
 //   올리기·마감 기록은 sessionStorage 'wc-mock-files-log' 에 쌓인다(시험·화면 확인용).
 
-// 변환(start·problem·finish)도 가짜로 답한다 — 시작하면 고른 문제 수만큼 크레딧·웹 무료가 빠져 /me 에 반영된다(탭을 닫을 때까지 이 탭이 기억).
+// 변환(start·problem·finish)도 가짜로 답한다 — 시작하면 고른 문제 수만큼 크레딧이 빠져 /me 에 반영된다(탭을 닫을 때까지 이 탭이 기억).
 //   ?used=0 으로 쓴 수를 지운다.
 //   ?lag=3000 이면 /me 만 3초 늦게 답한다(결과 화면에서 [문제 다시 고르기]가 서버를 기다리지 않는지 확인용), ?lag=0 으로 끈다.
 //   ?afterconv=401 이면 한 번이라도 변환을 시작한 뒤의 /me 가 로그아웃(401)으로, =500 이면 서버 오류로 답한다(돌아올 때의 막힘 확인용), =0 으로 끈다.
 
 import { SIGNUP_FREE_CREDITS } from "@/lib/plans";
-import { WEB_FREE_PROBLEM_LIMIT } from "@/lib/web-convert/limits";
+import { webFreeDisplay } from "@/lib/web-convert/free-display";
 
 const KEY_SCENARIO = "wc-mock-scenario";
 const KEY_LOGIN = "wc-mock-login";
@@ -108,14 +110,16 @@ const used = () => Number(store().getItem(KEY_USED) ?? "0") || 0;
 function me() {
   const s = scenario();
   const base = scenarioMe(s);
-  // 변환을 시작하면 크레딧과 웹 무료(결제 회원은 없음)가 쓴 수만큼 줄고, 웹에서 변환한 적이 생긴다
+  // 변환을 시작하면 크레딧이 쓴 수만큼 줄고, 웹에서 변환한 적이 생긴다. 무료 칸은 서버처럼 남은 크레딧에서 만든다
   const n = used();
-  if (n === 0) return base;
+  const credits = Math.max(0, base.credits - n);
+  const cells = webFreeDisplay(base.paid, credits);
   return {
     ...base,
-    credits: Math.max(0, base.credits - n),
-    web_free_remaining: base.web_free_remaining === null ? null : Math.max(0, base.web_free_remaining - n),
-    web_converted: true,
+    credits,
+    web_free_limit: cells.limit,
+    web_free_remaining: cells.remaining,
+    ...(n > 0 ? { web_converted: true } : {}),
   };
 }
 
@@ -127,8 +131,9 @@ function scenarioMe(s: string) {
     expires_at: "2027-01-31T00:00:00+09:00",
     expired: false,
     paid: false,
+    // 무료 칸 두 값은 me() 가 남은 크레딧으로 다시 만든다(서버와 같은 함수) — 여기 값은 필드 자리 표시
     web_free_limit: 10,
-    web_free_remaining: 10,
+    web_free_remaining: 10 as number | null,
     // 실제 서버(/api/web-convert/me)처럼 보관 설정을 알려 준다 — ?files=ask 는 '보관할까요?' 아직 안 고름, ?files=disabled 는 보관 꺼짐(12-26)
     file_box: { enabled: store().getItem(KEY_FILES) !== "disabled", needs_choice: store().getItem(KEY_FILES) === "ask" },
     enabled: s !== "disabled",
@@ -139,17 +144,22 @@ function scenarioMe(s: string) {
     app_converted: false,
   };
   // 홈 '웹 사용법' 그림에 찍히는 가입 무료 수는 상수를 따른다 — 숫자가 바뀌면 다시 찍기만 하면 된다
-  if (s === "guide") return { ...base, credits: SIGNUP_FREE_CREDITS, web_free_limit: WEB_FREE_PROBLEM_LIMIT, web_free_remaining: WEB_FREE_PROBLEM_LIMIT };
-  if (s === "paid") return { ...base, paid: true, credits: 188, web_free_remaining: null };
+  if (s === "guide") return { ...base, credits: SIGNUP_FREE_CREDITS };
+  // 전환(D-071) 전 가입자 — 칸 15개 중 12개
+  if (s === "free12") return { ...base, credits: 12 };
+  // 지급받은 비결제 계정(크레딧 16개 이상) — 칸 없이 크레딧으로 말한다
+  if (s === "many") return { ...base, credits: 40 };
+  if (s === "paid") return { ...base, paid: true, credits: 188 };
+  // 결제 회원이 크레딧 1~10 — 10칸이 다시 나온다
+  if (s === "paid7") return { ...base, paid: true, credits: 7, web_converted: true };
   // 결제한 적 있는 회원이 크레딧을 다 쓴 상태 — 열자마자·새 시험지 변환하기에서 /charge?from=web 으로 간다(12-26 F6)
-  if (s === "paid0") return { ...base, paid: true, credits: 0, web_free_remaining: null, web_converted: true };
+  if (s === "paid0") return { ...base, paid: true, credits: 0, web_converted: true };
   // 웹에서 3문제를 써 본 계정 — 이미 변환한 적이 있어 첫 변환 안내는 없다
-  if (s === "used3") return { ...base, credits: 7, web_free_remaining: 7, web_converted: true };
-  // 가입 무료를 프로그램에서 먼저 7문제 쓴 계정 — 크레딧(3)이 웹 무료 남은 수(10)보다 적다. 앱으로 변환해 봤으니 첫 웹 변환 안내 팝업은 없다
+  if (s === "used3") return { ...base, credits: 7, web_converted: true };
+  // 가입 무료를 프로그램에서 먼저 7문제 쓴 계정 — 크레딧 3. 앱으로 변환해 봤으니 첫 웹 변환 안내 팝업은 없다
   if (s === "appused") return { ...base, credits: 3, app_converted: true };
-  // 웹 무료를 다 쓴 계정(전환 전 가입자의 남은 5 크레딧 — 프로그램에서 쓸 수 있는 경우)
-  if (s === "exhausted") return { ...base, credits: 5, web_free_remaining: 0, web_converted: true };
-  if (s === "exhausted0") return { ...base, credits: 0, web_free_remaining: 0, web_converted: true };
+  // 웹에서 크레딧을 다 쓴 비결제 계정
+  if (s === "exhausted") return { ...base, credits: 0, web_converted: true };
   if (s === "nocredits") return { ...base, credits: 0 };
   if (s === "expired") return { ...base, expired: true };
   return base;
@@ -264,7 +274,7 @@ async function handle(path: string, init: RequestInit | undefined): Promise<Resp
     return json(200, s === "paid" ? { problems } : { problems, pages_left_today: 29 });
   }
 
-  // 변환: 시작하면 문제 수만큼 크레딧·웹 무료가 먼저 빠지고(서버와 같다), 문제마다 성공으로 답한 뒤 정산한다(환불 없음)
+  // 변환: 시작하면 문제 수만큼 크레딧이 먼저 빠지고(서버와 같다), 문제마다 성공으로 답한 뒤 정산한다(환불 없음)
   if (path === "/api/web-convert/start") {
     if (!loggedIn()) return json(401, { code: "unauthorized", logged_in: false });
     const body = JSON.parse(String(init?.body ?? "{}")) as { problem_count?: number };
@@ -273,11 +283,12 @@ async function handle(path: string, init: RequestInit | undefined): Promise<Resp
     store().setItem(KEY_USED, String(used() + count));
     store().setItem(KEY_CONV_COUNT, String(count));
     await wait(300);
+    const remaining = Math.max(0, before.credits - count);
     return json(200, {
       conversion_id: `mock-conv-${Date.now()}`,
-      remaining_credits: Math.max(0, before.credits - count),
+      remaining_credits: remaining,
       paid: before.paid,
-      web_free_remaining: before.web_free_remaining === null ? null : Math.max(0, before.web_free_remaining - count),
+      web_free_remaining: webFreeDisplay(before.paid, remaining).remaining,
       max_attempts: 3,
     });
   }

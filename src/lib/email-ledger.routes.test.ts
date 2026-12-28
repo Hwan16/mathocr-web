@@ -541,7 +541,7 @@ async function sendOnboarding() {
   return sent.map(({ to, html }) => [to.split("@")[0], html.includes("https://mathocr.ai.kr/convert") ? "웹" : "프로그램"]);
 }
 
-test("온보딩 메일: 웹 무료를 다 쓴 사람에게는 프로그램 안내(환영·리마인드 모두), 대상·순서·발송 기록은 그대로", async () => {
+test("온보딩 메일: 웹이 켜져 있으면 지난 웹 사용 수와 상관없이 모두 웹 안내(2026-12-28 웹 누적 한도 폐지), 대상·순서·발송 기록은 그대로", async () => {
   state.tables.profiles = [
     mailRow("fresh", { web_free_used: 0 }),
     mailRow("almost", { web_free_used: 9, credits: 6 }),
@@ -552,22 +552,20 @@ test("온보딩 메일: 웹 무료를 다 쓴 사람에게는 프로그램 안�
     mailRow("quiet-used", { onboarding_welcome_sent_at: daysAgo(5), web_free_used: 10 }),
   ];
   assert.deepEqual(await sendOnboarding(), [
-    ["fresh", "웹"], ["almost", "웹"], ["used-up", "프로그램"], ["over", "프로그램"], ["unknown", "프로그램"],
-    ["quiet-left", "웹"], ["quiet-used", "프로그램"],
+    ["fresh", "웹"], ["almost", "웹"], ["used-up", "웹"], ["over", "웹"], ["unknown", "웹"],
+    ["quiet-left", "웹"], ["quiet-used", "웹"],
   ]);
   assert.equal(state.calls.filter((c) => c === "profiles.update").length, 7);
 });
 
-for (const [name, throws] of [["오류 응답(0031 미적용 등)", false], ["예외", true]] as const) {
-  test(`온보딩 메일: web_free_used 조회가 ${name}이어도 발송은 계속되고 프로그램 안내가 나간다`, async () => {
-    state.tables.profiles = [mailRow("fresh", {}), mailRow("quiet", { onboarding_welcome_sent_at: daysAgo(5) })];
-    state.failSelect = { column: "web_free_used", throws };
-    assert.deepEqual(await sendOnboarding(), [["fresh", "프로그램"], ["quiet", "프로그램"]]);
-    assert.equal(state.calls.filter((c) => c === "profiles.update").length, 2);
-  });
-}
+test("온보딩 메일: 웹 사용 수를 읽지 않는다 — 그 칸이 없는 DB(0031 미적용)에서도 발송은 계속되고 웹 안내가 나간다", async () => {
+  state.tables.profiles = [mailRow("fresh", {}), mailRow("quiet", { onboarding_welcome_sent_at: daysAgo(5) })];
+  state.failSelect = { column: "web_free_used", throws: true };
+  assert.deepEqual(await sendOnboarding(), [["fresh", "웹"], ["quiet", "웹"]]);
+  assert.equal(state.calls.filter((c) => c === "profiles.update").length, 2);
+});
 
-test("온보딩 메일: 웹이 꺼져 있으면 남은 웹 무료와 상관없이 모두 프로그램 안내", async () => {
+test("온보딩 메일: 웹이 꺼져 있으면 모두 프로그램 안내", async () => {
   state.tables.profiles = [mailRow("fresh", { web_free_used: 0 })];
   state.responses["service_flags.select"] = { data: { value: true }, error: null };
   assert.deepEqual(await sendOnboarding(), [["fresh", "프로그램"]]);

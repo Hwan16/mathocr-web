@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import type { Me } from "../../app/convert/api.ts";
 import { blockFromMe } from "../../app/convert/gate.ts";
+import { webFreeDisplay } from "./free-display.ts";
 
 import {
   CHARGE_FROM,
@@ -36,8 +37,8 @@ test("outOfCredits: me 를 모르거나(null·undefined) 실패·로그아웃이
   assert.equal(outOfCredits({ status: "logged_out" }), false);
 });
 
-test("outOfCredits: 웹 무료 한도만 다 쓰고 크레딧이 남은 사람·만료됐지만 크레딧이 남은 사람은 false(사용자 결정 — 지금 화면 유지)", () => {
-  // 웹 무료 0·크레딧 10 → 'PC 프로그램에서 쓰기' 화면이 맞다. 이 규칙은 web_free_remaining 을 보지 않고 크레딧만 본다
+test("outOfCredits: 크레딧이 남은 사람(만료됐어도)은 false(사용자 결정 — 지금 화면 유지)", () => {
+  // 이 규칙은 web_free_remaining 을 보지 않고 크레딧만 본다
   assert.equal(outOfCredits({ status: "ok", me: { credits: 10, paid: false, enabled: true } }), false);
   assert.equal(outOfCredits(ok(3)), false, "만료됐어도 크레딧이 남아 있으면 지금 그대로");
 });
@@ -160,38 +161,50 @@ test("blocked: 결과를 들고 있으면(showLeaveBlock 처럼) 지금 화면�
   assert.equal(chargeRedirect(base({ from: "blocked", code: "no_credits", hasResult: true })), null);
 });
 
-test("blocked: 웹 무료만 소진되고 크레딧이 남은 경우(web_free_exhausted·credits>0)는 지금 그대로 — 'PC 프로그램에서 쓰기'", () => {
+test("blocked: 최신 me 가 크레딧이 남았다고 하면(web_free_exhausted·credits>0 — 낡은 화면 값) 옮기지 않는다", () => {
   assert.equal(chargeRedirect(base({ from: "blocked", code: "web_free_exhausted", state: ok(10) })), null);
 });
 
-// ── 가입 15 → 10(D-071): 화면 판정(gate)부터 이동 규칙까지 ──
-const meAfterWebLimit = (credits: number): Me => ({
-  logged_in: true,
-  user_id: "00000000-0000-0000-0000-000000000001",
-  credits,
-  expires_at: null,
-  expired: false,
-  paid: false,
-  web_free_limit: 10,
-  web_free_remaining: 0,
-  file_box: { enabled: true, needs_choice: false },
-  enabled: true,
-  max_problems: 30,
-  web_converted: true,
-  app_converted: false,
-});
+// ── 비결제 회원(2026-12-28: 웹 누적 한도 없음 — 남은 무료 = 남은 크레딧): 화면 판정(gate)부터 이동 규칙까지 ──
+/** /api/web-convert/me 가 결제 안 한 회원에게 주는 모양 */
+const unpaidMe = (credits: number): Me => {
+  const cells = webFreeDisplay(false, credits);
+  return {
+    logged_in: true,
+    user_id: "00000000-0000-0000-0000-000000000001",
+    credits,
+    expires_at: null,
+    expired: false,
+    paid: false,
+    web_free_limit: cells.limit,
+    web_free_remaining: cells.remaining,
+    file_box: { enabled: true, needs_choice: false },
+    enabled: true,
+    max_problems: 30,
+    web_converted: true,
+    app_converted: false,
+  };
+};
 
-test("비결제 크레딧 15(전환 전 가입자)가 웹 10을 다 쓰면: 남은 5는 '웹 무료 소진' 화면(PC 프로그램에서 쓰기) — 요금제로 끌고 가지 않는다", () => {
-  const me = meAfterWebLimit(5);
-  assert.equal(blockFromMe(me), "web_free_exhausted");
-  assert.equal(chargeRedirect(base({ from: "blocked", code: "web_free_exhausted", state: { status: "ok", me } })), null);
+test("비결제 크레딧이 남아 있으면(전환 전 가입자 15가 웹에서 10을 쓰고 5 남음) 막힘이 아니다 — 요금제로 끌고 가지 않는다", () => {
+  const me = unpaidMe(5);
+  assert.equal(blockFromMe(me), null);
   assert.equal(outOfCredits({ status: "ok", me }), false);
 });
 
-test("비결제 크레딧 10(새 가입자)이 웹 10을 다 쓰면: 크레딧 0 → 요금제 안내(/charge?from=web_free)", () => {
-  const me = meAfterWebLimit(0);
+test("비결제 크레딧 0: '무료 크레딧을 모두 썼어요' → 요금제 안내(/charge?from=web_free)", () => {
+  const me = unpaidMe(0);
   assert.equal(blockFromMe(me), "web_free_exhausted");
   assert.equal(chargeRedirect(base({ from: "blocked", code: "web_free_exhausted", state: { status: "ok", me } })), "/charge?from=web_free");
+});
+
+test("비결제 회원 start 402 insufficient_credits: 최신 /me 가 크레딧 0이면 요금제로, 조금 남았으면 지금 화면(고른 수를 줄인다)", () => {
+  // 서버가 준 이유라 화면의 낡은 me 가 아니라 최신 /me 로 정한다(ConvertApp chargeAfterRefresh)
+  assert.equal(serverReportedOutOfCredits("no_credits", "insufficient_credits"), true);
+  const blocked = (credits: number) => chargeRedirect(base({ from: "blocked", code: "no_credits", state: { status: "ok", me: unpaidMe(credits) } }));
+  assert.equal(blocked(0), "/charge?from=web_free");
+  assert.equal(blocked(3), null);
+  assert.equal(blocked(40), null, "칸이 없는 16개 이상도 같다");
 });
 
 test("blocked: 크레딧이 조금 남았는데 모자란 경우(credits>0 인 no_credits 응답)는 이동하지 않는다", () => {

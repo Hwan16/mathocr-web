@@ -1,10 +1,22 @@
-// 올리기 화면 안내 카드(FreeOffer) 고르기 시험 — `npm run test:webconvert-ui`.
+// 올리기 화면 안내 카드(FreeOffer) 고르기·그리기 시험 — `npm run test:webconvert-ui`.
 // 누구에게 어떤 카드를 보이는지(가입 유도 / 무료 남은 양 / 다 씀 / 결제 회원 크레딧)가 이 함수 하나로 정해진다.
 
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import { describe, test } from "node:test";
+import { createElement, type ReactNode } from "react";
+import type { UploadOffer } from "../../components/convert/FreeOffer.tsx";
 import type { Me, MeState } from "./api.ts";
 import { offerOf } from "./offer.ts";
+
+// 화면 조각(.tsx)을 Node 에서 그려 보기 위한 시험 로더(앱 빌드에는 쓰이지 않는다)
+register("../../components/home/test-support/tsx-loader.mjs", import.meta.url);
+const SERVER_RENDERER = "react-dom/server";
+const { renderToStaticMarkup } = (await import(SERVER_RENDERER)) as { renderToStaticMarkup: (element: ReactNode) => string };
+const { default: FreeOffer } = await import("../../components/convert/FreeOffer.tsx");
+const card = (offer: UploadOffer) => renderToStaticMarkup(createElement(FreeOffer, { offer }));
+/** 카드에 그려진 칸 묶음의 읽어 주는 글(없으면 null) */
+const meterOf = (html: string) => /role="img" aria-label="([^"]*)"/.exec(html)?.[1] ?? null;
 
 const LOGIN = "/auth/login?redirect=%2Fconvert";
 
@@ -47,7 +59,7 @@ describe("올리기 화면 안내 카드 고르기", () => {
     assert.equal(offer.until?.toISOString(), new Date("2027-01-31T00:00:00+09:00").toISOString());
   });
 
-  test("가입 무료를 프로그램에서 먼저 썼으면 크레딧이 더 적다 — 남은 수는 둘 중 작은 쪽(15 중 8)", () => {
+  test("화면 값이 낡아 크레딧이 더 적으면 남은 수는 둘 중 작은 쪽(15 중 8)", () => {
     const offer = offerOf(me({ web_free_remaining: 15, credits: 8 }), LOGIN);
     assert.equal(offer.kind, "free");
     if (offer.kind !== "free") return;
@@ -55,14 +67,19 @@ describe("올리기 화면 안내 카드 고르기", () => {
     assert.equal(offer.total, 15);
   });
 
-  test("웹 무료를 다 썼으면 '모두 썼어요' 카드 — 올리기는 막지 않는다(남은 크레딧은 프로그램용으로 알린다)", () => {
+  test("결제 안 한 회원이 크레딧을 다 쓰면 '모두 썼어요' 카드 — 올리기는 막지 않는다", () => {
+    // 크레딧 0 → '다 쓴 화면'이 크레딧 부족보다 먼저(gate.ts blockFromMe 와 같은 순서)
+    assert.deepEqual(offerOf(me({ credits: 0, web_free_limit: 10, web_free_remaining: 0 }), LOGIN), { kind: "used", reason: "web_free_exhausted", credits: 0 });
+    // 방어: 서버는 이제 이런 값(크레딧이 남았는데 남은 무료 0)을 주지 않지만, 와도 '다 썼어요'로 본다
     assert.deepEqual(offerOf(me({ web_free_remaining: 0, credits: 10 }), LOGIN), { kind: "used", reason: "web_free_exhausted", credits: 10 });
-    // 크레딧도 0이면 '다 쓴 화면'이 맞다 — 크레딧 부족보다 먼저(gate.ts blockFromMe 와 같은 순서)
-    assert.deepEqual(offerOf(me({ web_free_remaining: 0, credits: 0 }), LOGIN), { kind: "used", reason: "web_free_exhausted", credits: 0 });
   });
 
-  test("무료는 남았는데 크레딧이 0이면 '크레딧이 부족해요' — 무료를 다 썼다고 잘못 말하지 않는다", () => {
+  test("무료는 남았는데 크레딧이 0이면(낡은 화면 값) '크레딧이 부족해요' — 무료를 다 썼다고 잘못 말하지 않는다", () => {
     assert.deepEqual(offerOf(me({ web_free_remaining: 7, credits: 0 }), LOGIN), { kind: "used", reason: "no_credits", credits: 0 });
+  });
+
+  test("결제 안 한 회원이라도 크레딧 16개 이상이면(남은 무료 null) 결제 회원 모양의 크레딧 카드(2026-12-28)", () => {
+    assert.deepEqual(offerOf(me({ credits: 40, web_free_limit: 10, web_free_remaining: null }), LOGIN), { kind: "paid", credits: 40 });
   });
 
   test("결제 회원은 크레딧이 0이어도 '남은 크레딧 0' 카드 그대로(충전 링크가 있다)", () => {
@@ -121,5 +138,46 @@ describe("올리기 화면 안내 카드 고르기", () => {
       if (offer.kind !== "free") continue;
       assert.equal(offer.until, null);
     }
+  });
+});
+
+describe("올리기 화면 안내 카드 그리기 — 10칸(2026-12-28)", () => {
+  test("결제 회원 크레딧 1~10: 크레딧 카드 안 둘째 줄에 10칸 — 읽어 주는 글은 '크레딧'", () => {
+    for (const credits of [1, 7, 10]) {
+      const html = card({ kind: "paid", credits });
+      assert.equal(meterOf(html), `크레딧 10칸 중 ${credits} 남음`, `credits ${credits}`);
+      assert.match(html, /남은 크레딧/, "크레딧 카드 그대로");
+      assert.match(html, /href="\/charge"/);
+      assert.equal(html.match(/<section\b/g)?.length, 1, "카드는 하나 — 안에 둘째 줄");
+      assert.ok(html.indexOf("남은 크레딧") < html.indexOf('role="img"') && html.indexOf('role="img"') < html.indexOf("</section>"), "칸은 카드 안, 잔액 아래");
+    }
+  });
+
+  test("크레딧 0·11 이상 결제 회원과 16 이상 비결제(같은 paid 카드)는 칸이 없다", () => {
+    for (const credits of [0, 11, 16, 40, 188]) assert.equal(meterOf(card({ kind: "paid", credits })), null, `credits ${credits}`);
+  });
+
+  test("무료 회원 카드는 그대로 — 칸 10·15, 읽어 주는 글은 '무료'", () => {
+    assert.equal(meterOf(card({ kind: "free", total: 15, left: 12, until: null })), "무료 15문제 중 12문제 남음");
+    assert.equal(meterOf(card({ kind: "free", total: 10, left: 3, until: null })), "무료 10문제 중 3문제 남음");
+  });
+
+  test("로그인 전 카드의 '10문제 무료'는 새 가입 크레딧(SIGNUP_FREE_CREDITS)이다", async () => {
+    const { SIGNUP_FREE_CREDITS } = await import("../../lib/plans.ts");
+    assert.equal(SIGNUP_FREE_CREDITS, 10);
+    assert.match(card({ kind: "guest", loginHref: LOGIN }), new RegExp(`${SIGNUP_FREE_CREDITS}문제 무료`));
+  });
+
+  test("다 쓴 카드(결제 안 함)는 '무료 크레딧을 모두 썼어요' — PC 프로그램으로 남은 무료를 쓰라는 말은 없다", () => {
+    const html = card({ kind: "used", reason: "web_free_exhausted", credits: 0 });
+    assert.match(html, /무료 크레딧을 모두 썼어요/);
+    assert.doesNotMatch(html, /PC 프로그램에서 쓸 수 있어요/);
+    assert.equal(meterOf(html), null);
+  });
+
+  test("크레딧 0 으로 막힌 안내 화면(StateNotice used)의 빈 10칸은 숫자 없는 말로 읽어 준다", async () => {
+    const { default: StateNotice } = await import("../../components/convert/StateNotice.tsx");
+    const html = renderToStaticMarkup(createElement(StateNotice, { icon: "used", title: "제목", body: "본문", actions: null }));
+    assert.equal(meterOf(html), "남은 무료 크레딧 없음");
   });
 });

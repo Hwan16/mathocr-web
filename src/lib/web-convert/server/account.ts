@@ -1,7 +1,6 @@
 // 계정 상태 읽기 — 잔액·만료·웹 무료 사용 수·결제 이력·관리자 여부.
 
 import { createAdminClient } from "../../supabase/admin.ts";
-import { WEB_FREE_PROBLEM_LIMIT } from "../limits.ts";
 
 export type WebProfile = {
   credits: number;
@@ -126,8 +125,4 @@ export async function isAdminAccount(userId: string): Promise<boolean> {
 
 export function isExpired(expiresAt: string | null): boolean {
   return expiresAt !== null && new Date(expiresAt).getTime() < Date.now();
-}
-
-export function webFreeRemaining(used: number): number {
-  return Math.max(WEB_FREE_PROBLEM_LIMIT - used, 0);
 }
