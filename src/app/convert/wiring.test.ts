@@ -604,7 +604,8 @@ describe("§4-2b 끝난 결과 닫기 · 맡긴 계정 · 파일 이름 · 부�
     const closer = between(codeOnly(app), "async function closeFinishedKept(", "const LOGGED_OUT");
     assert.match(closer, /const stored = storageTrusted\(\) \? await peekLatestJob\(\) : null;\s*if \(kept !== target \|\| !stillValid\(\)\) return false;\s*if \(!keptResultIsSafe\(target\.flow\.getState\(\), target\.owner, stored\?\.ok \? stored\.job : null\)\) return false;\s*target\.flow\.dispose\(\);/);
     assert.ok(closer.indexOf("saveAnswers()") < closer.indexOf("peekLatestJob()"));
-    assert.match(codeOnly(bootEffect), /screenOnly = !closed && !!kept && !isBoxBusy\(kept\.flow\.getState\(\)\.box\.status\);/);
+    // 12-28: 휴대폰의 파일 갈아 끼우기(syncing)도 '도는 중'이라 boxWorkState 로 본다
+    assert.match(codeOnly(bootEffect), /screenOnly = !closed && !!kept && !isBoxBusy\(boxWorkState\(kept\.flow\.getState\(\)\)\);/);
   });
 
   test("맡길 때의 계정과 확인한 계정이 다르면 파일 대신 만료 안내", () => {

@@ -441,8 +441,12 @@ export function shouldCloseFinishedKept(input: {
   return input.incoming === "files" && keptAction(input.kept, input.account) === "attach" && input.step === "done";
 }
 
-/** 파일함 보관이 도는 중인 상태 — 이 동안은 끝난 결과를 닫지 않는다(끊지 않는다) */
-export const isBoxBusy = (status: string): boolean => status === "saving" || status === "choosing";
+/** 파일함 보관·갈아 끼우기가 도는 중인 상태 — 이 동안은 끝난 결과를 닫지 않는다(끊지 않는다) */
+export const isBoxBusy = (status: string): boolean => status === "saving" || status === "choosing" || status === "syncing";
+
+/** 지금 파일함에서 하는 일 — 휴대폰에서 같은 줄의 파일을 갈아 끼우는 중이면 box 는 saved 그대로라 boxSync 를 본다 */
+export const boxWorkState = (state: { box: { status: string }; boxSync: string }): string =>
+  state.boxSync === "syncing" ? "syncing" : state.box.status;
 
 export const BOX_WAIT_MS = 10_000;
 

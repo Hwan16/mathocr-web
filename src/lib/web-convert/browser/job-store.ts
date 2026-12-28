@@ -39,7 +39,11 @@ export interface StoredJob {
    * answersKey: 보관된 파일에 들어 있는 정답의 열쇠(answers.ts answersKey). 보관은 첫 [받기]·[카카오톡] 때 한 번뿐이라 그 뒤에 정답을
    * 고치면 지금 정답과 달라진다. 정답 기능 전에 보관한 기록에는 없다(= 정답 없는 파일).
    */
-  fileBox: { id: string; expiresAt: string; answersKey?: string } | null;
+  /**
+   * sent: 이 줄의 받기 주소를 밖으로 내보냈다(카카오톡 보내기 시도·복사) — 링크 켜기를 확인하지 못했어도 그 파일은 더 바꾸지 않고,
+   * 다시 열었을 때 꺼져 있으면 켠다. 한 번 적히면 같은 줄에서는 지워지지 않는다(mergeJob).
+   */
+  fileBox: { id: string; expiresAt: string; answersKey?: string; sent?: boolean } | null;
   /**
    * 파일함에 올리다 끝을 확인하지 못한 줄 — 다음에 이 줄부터 마저 끝낸다(두 번 보관 막기).
    * 없음(undefined) = 이 쓰기는 파일함 줄을 건드리지 않았다(정답 저장·지난 결과 열기 등) → 다른 탭이 남긴 줄을 그대로 둔다(mergeJob).
@@ -129,8 +133,20 @@ export async function readJob(id: string): Promise<StoredJob | null> {
  * ③ 내 쓰기가 줄을 적었으면(null 포함) 그대로 따른다 — 서버가 죽은 줄이라 해서 버린 경우(N13)에 비울 수 있어야 한다.
  */
 export function mergeJob(prev: StoredJob, next: StoredJob): StoredJob {
+  const merged = mergeBox(prev, next);
+  // '주소를 내보냄'은 어느 쪽 저장에 있었든 같은 줄이면 남는다 — 내보낸 것은 되돌릴 수 없다
+  const box = merged.fileBox;
+  const sent = !!box && [prev.fileBox, next.fileBox].some((b) => b?.sent && b.id === box.id);
+  return sent ? { ...merged, fileBox: { ...box, sent: true } } : merged;
+}
+
+function mergeBox(prev: StoredJob, next: StoredJob): StoredJob {
+  // 파일함 쓰기가 아닌 저장(boxPending 없음 — 정답 저장·지난 결과 열기)은 적혀 있는 보관 기록을 바꾸지 않는다.
+  // 다른 탭의 옛 정답 저장이, 갈아 끼운 파일의 정답 열쇠(fileBox.answersKey)를 되돌리지 못하게
+  if (next.boxPending === undefined) {
+    return { ...next, fileBox: prev.fileBox ?? next.fileBox, boxPending: prev.boxPending ?? null, boxPendingKey: prev.boxPendingKey ?? null };
+  }
   if (!next.fileBox && prev.fileBox) return { ...next, fileBox: prev.fileBox, boxPending: null, boxPendingKey: null };
-  if (next.boxPending === undefined) return { ...next, boxPending: prev.boxPending ?? null, boxPendingKey: prev.boxPendingKey ?? null };
   return next;
 }
 

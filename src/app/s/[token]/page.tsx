@@ -20,11 +20,14 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   const { token } = await params;
   let file: { file_name: string; problem_count: number; solution_count: number; expires_at: string } | null = null;
   if (isShareToken(token)) {
-    const { data } = await createAdminClient()
+    const { data, error } = await createAdminClient()
       .from("stored_files")
       .select("file_name, problem_count, solution_count, expires_at, file_deleted_at, uploaded_at, deleted_at")
       .eq("share_token", token)
       .maybeSingle();
+    // 모양은 맞는데 저장된 적 없는 주소 — 휴대폰 결과 화면이 미리 받은 주소는 켜기가 끝나야 열린다.
+    // 켜기가 실패한 채 보내졌는지 보려고 한 줄 남긴다(토큰은 남기지 않는다. 메신저의 미리보기 수집도 함께 세진다)
+    if (!error && !data) console.log("[share] unknown token opened");
     if (data && data.uploaded_at && !data.deleted_at && !data.file_deleted_at && !isExpired(data.expires_at)) file = data;
   }
 

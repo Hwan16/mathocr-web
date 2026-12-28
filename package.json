@@ -17,7 +17,7 @@
     "test:answer-formula": "node --experimental-strip-types --test src/lib/answer-formula.test.ts",
     "test:webconvert-parse": "node --experimental-strip-types --test src/lib/web-convert/parse-problem.test.ts",
     "test:webconvert-server": "node --experimental-strip-types --test src/lib/web-convert/server/routes.test.ts src/lib/web-convert/server/helpers.test.ts src/lib/web-convert/server/app-routes.test.ts src/lib/web-convert/server/admin-conversions.test.ts src/lib/web-convert/server/test-support/fake-db.test.ts src/app/convert/me-contract.test.ts src/lib/web-convert/server/signup-redirect.test.ts",
-    "test:filebox": "node --experimental-strip-types --test src/lib/file-box.test.ts",
+    "test:filebox": "node --experimental-strip-types --test src/lib/file-box.test.ts src/lib/file-box.routes.test.ts",
     "test:nicepay": "node --experimental-strip-types --test src/lib/nicepay.test.ts",
     "test:pricing": "node --experimental-strip-types --test src/lib/launch-price.test.ts src/lib/payments.routes.test.ts src/lib/payments.routes.off.test.ts src/components/price/plan-price.test.ts",
     "test:outage": "node --experimental-strip-types --test src/lib/provider-outage.test.ts",

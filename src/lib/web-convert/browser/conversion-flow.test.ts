@@ -1,14 +1,14 @@
 // [변환] 뒤 흐름 전체 — 가짜 서버·저장·파일함으로(conversion-flow.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomFillSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 
 import { looksLikeHangulFile } from "../../file-box.ts";
 import { answersKey, boxIsStale, invalidFormulaRows, STORED_TEXT_MAX, type AnswerEntry } from "../answers.ts";
-import { classifyStartReply, openPastFlow, startFlow, type Flow, type FlowDeps } from "./conversion-flow.ts";
-import { saveToFileBox, type BoxResult, type BoxSaveInput } from "./file-box-client.ts";
+import { blockedByStaleBox, classifyStartReply, openPastFlow, startFlow, type FileBoxHint, type Flow, type FlowDeps } from "./conversion-flow.ts";
+import { saveToFileBox, type BoxResult, type BoxSaveInput, type ReplaceOutcome, type ShareReply } from "./file-box-client.ts";
 import { sha256Hex } from "./fingerprint.ts";
 import { mergeJob, type JobImages, type StoredJob } from "./job-store.ts";
 import type { PreparedProblem } from "./prepare-problems.ts";
@@ -1692,4 +1692,719 @@ test("A4: 두 탭 — 한 탭이 올리다 끊긴 줄을, 다른 탭의 정답 �
   } finally {
     net.restore();
   }
+});
+
+// ───────────────────── 휴대폰: 파일함 미리 보관 · 같은 줄 갈아 끼우기 · 한 번에 보내기(12-28 단위 B) ─────────────────────
+
+const LINK = `https://mathocr.ai.kr/s/${"t".repeat(32)}`;
+const OTHER_LINK = `https://mathocr.ai.kr/s/${"u".repeat(32)}`;
+const EXPIRES = "2027-01-10T00:00:00Z";
+const okLink = (patch: Partial<{ url: string; active: boolean }> = {}): ShareReply => ({ kind: "ok", url: LINK, expiresAt: EXPIRES, active: true, ...patch });
+const HINT = { enabled: true, needsChoice: false };
+/** 시험에서 줄인 '조용해지는 시간' */
+const QUIET = 40;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** 예약된 갈아 끼우기가 있었다면 돌았을 만큼 */
+const quietPassed = () => wait(QUIET * 3);
+
+interface PhoneOptions {
+  /** 갈아 끼우기 답(차례대로, 비면 성공) */
+  replies?: ReplaceOutcome[];
+  /** 켜기 답(차례대로, 비면 성공) */
+  enable?: ShareReply[];
+  /** 미리 받기 답 */
+  prepare?: ShareReply;
+  replaceGate?: () => Promise<void>;
+  enableGate?: () => Promise<void>;
+}
+
+function phoneFake(options: PhoneOptions = {}) {
+  const calls = {
+    replaces: [] as Array<{ id: string; bytes: Uint8Array }>,
+    prepares: [] as string[],
+    enables: [] as string[],
+    visible: new Set<() => void>(),
+  };
+  const replies = [...(options.replies ?? [])];
+  const enable = [...(options.enable ?? [])];
+  const phone: NonNullable<FlowDeps["phone"]> = {
+    quietMs: QUIET,
+    replace: async (id, bytes) => {
+      calls.replaces.push({ id, bytes: bytes.slice() });
+      await options.replaceGate?.();
+      return replies.shift() ?? "replaced";
+    },
+    link: (id, mode) => {
+      if (mode === "prepare") {
+        calls.prepares.push(id);
+        return Promise.resolve(options.prepare ?? okLink({ active: false }));
+      }
+      calls.enables.push(id);
+      const reply = enable.shift() ?? okLink();
+      return (async () => {
+        await options.enableGate?.();
+        return reply;
+      })();
+    },
+    whenVisible: (fn) => {
+      calls.visible.add(fn);
+      return () => void calls.visible.delete(fn);
+    },
+  };
+  return { phone, calls };
+}
+
+function phoneHarness(options: Options & PhoneOptions = {}) {
+  const h = harness(options);
+  const fake = phoneFake(options);
+  h.deps.phone = fake.phone;
+  return { ...h, ...fake };
+}
+
+const startOn = (deps: FlowDeps, fileBox: FileBoxHint = HINT) => startFlow({ fileName: "중간고사.pdf", accountId: "user-a", sessionId: "sess-1", fileBox }, deps);
+
+/** 휴대폰에서 변환을 마치고 미리 보관·주소 받기까지 끝난 흐름 */
+async function onPhone(options: Options & PhoneOptions = {}) {
+  const h = phoneHarness(options);
+  const flow = startOn(h.deps);
+  await flow.idle();
+  await wait(0);
+  return { ...h, flow };
+}
+
+const gate = () => {
+  let open!: () => void;
+  const closed = new Promise<void>((resolve) => (open = resolve));
+  return { open, closed };
+};
+/** 첫 번째만 문 앞에서 기다린다 */
+const firstWaits = (closed: Promise<void>) => {
+  let first = true;
+  return () => {
+    if (!first) return Promise.resolve();
+    first = false;
+    return closed;
+  };
+};
+/** 지금 정답이 든 파일 */
+const latest = (flow: Flow) => flow.ensureFile().bytes!;
+const press = (flow: Flow) => flow.linkInClick(() => () => true);
+
+test("PC: 결과를 열고 정답을 고쳐도 파일함·받기 링크 요청 0건", async () => {
+  const h = harness();
+  const flow = startOn(h.deps);
+  await flow.idle();
+  flow.setAnswer(0, MC3);
+  await quietPassed();
+  assert.equal(flow.getState().phone, false);
+  assert.equal(flow.getState().box.status, "idle");
+  assert.equal(h.log.boxes.length, 0);
+  assert.equal(press(flow), null);
+});
+
+test("휴대폰: 파일이 준비되면 미리 보관하고 주소만 받아 둔다 — 링크는 켜지 않는다", async () => {
+  const { flow, log, calls } = await onPhone();
+  const s = flow.getState();
+  assert.equal(s.phone, true);
+  assert.equal(s.box.status, "saved");
+  assert.equal(log.boxes.length, 1);
+  assert.deepEqual(log.boxes[0].bytes, s.file.bytes);
+  assert.deepEqual(calls.prepares, ["file-1"]);
+  assert.deepEqual(calls.enables, [], "누르기 전에는 켜지 않는다");
+  assert.deepEqual(s.share, { boxId: "file-1", url: LINK, expiresAt: EXPIRES, active: false });
+  assert.equal(s.boxSync, "idle");
+  assert.deepEqual(calls.replaces, []);
+});
+
+for (const [name, hint] of [
+  ["보관을 꺼 둔 회원", { enabled: false, needsChoice: false }],
+  ["아직 안 고른 회원", { enabled: true, needsChoice: true }],
+  ["설정을 모를 때", null],
+] as const) {
+  test(`휴대폰: ${name} — 누르기 전에는 파일함 요청 0건`, async () => {
+    const h = phoneHarness();
+    const flow = startOn(h.deps, hint);
+    await flow.idle();
+    flow.setAnswer(0, MC3);
+    await quietPassed();
+    assert.deepEqual([h.log.boxes.length, h.calls.prepares.length, h.calls.replaces.length, h.calls.enables.length], [0, 0, 0, 0]);
+  });
+}
+
+test("휴대폰: '보관하기'를 고르면 그때 미리 보관한다", async () => {
+  const h = phoneHarness();
+  const flow = startOn(h.deps, { enabled: true, needsChoice: true });
+  await flow.idle();
+  assert.equal(flow.getState().box.status, "ask");
+  await flow.chooseBox(true);
+  await until(flow, () => flow.getState().share !== null);
+  assert.deepEqual(h.log.choices, [true]);
+  assert.equal(h.log.boxes.length, 1);
+});
+
+test("휴대폰: 정산을 확인하지 못했으면 미리 보관하지 않는다", async () => {
+  const h = phoneHarness();
+  h.deps.api.finish = async () => reply(500, {});
+  const flow = startOn(h.deps);
+  await flow.idle();
+  await quietPassed();
+  assert.equal(flow.getState().settlement, null);
+  assert.equal(h.log.boxes.length, 0);
+});
+
+test("휴대폰: 정답을 고치고 조용해지면 같은 줄의 파일만 갈아 끼운다 — 보관 상태·줄 번호는 그대로", async () => {
+  const { flow, log, calls, stored } = await onPhone();
+  flow.setAnswer(0, MC3);
+  flow.setAnswer(1, SHORT12);
+  assert.equal(calls.replaces.length, 0, "입력 중에는 보내지 않는다");
+  await until(flow, () => calls.replaces.length === 1 && flow.getState().boxSync === "idle");
+  await quietPassed();
+  const s = flow.getState();
+  assert.equal(calls.replaces.length, 1, "마지막 입력 뒤 한 번");
+  assert.deepEqual(calls.replaces[0], { id: "file-1", bytes: latest(flow) });
+  assert.equal(endnotes(calls.replaces[0].bytes), 2);
+  assert.deepEqual([s.box.status, s.box.id, log.boxes.length], ["saved", "file-1", 1]);
+  assert.equal(s.boxAnswersKey, answersKey(s.answers));
+  await flow.saveAnswers();
+  assert.equal([...stored.values()][0].fileBox?.answersKey, answersKey(s.answers), "다시 열었을 때도 최신으로 안다");
+});
+
+test("휴대폰: 조용해지기 전에 누르면 — 예약을 거두고 그 자리에서 누른 순간의 정답으로 갈아 끼운다", async () => {
+  const { flow, calls } = await onPhone();
+  flow.setAnswer(0, MC3);
+  assert.equal(press(flow), null, "갈아 끼우기가 예약돼 있으면 한 번에 보내지 않는다");
+  await flow.ensureBox();
+  assert.equal(calls.replaces.length, 1);
+  assert.equal(endnotes(calls.replaces[0].bytes), 1);
+  await quietPassed();
+  assert.equal(calls.replaces.length, 1);
+});
+
+test("휴대폰: 미리 보관 중에 고치고 누르면 — 끝나기를 기다려 갈아 끼운다. 줄은 하나", async () => {
+  const h = phoneHarness();
+  const saving = gate();
+  const save = h.deps.fileBox.save;
+  h.deps.fileBox.save = async (input) => {
+    const result = await save(input);
+    await saving.closed;
+    return result;
+  };
+  const flow = startOn(h.deps);
+  await until(flow, () => h.log.boxes.length === 1);
+  flow.setAnswer(0, MC3);
+  assert.equal(press(flow), null);
+  const pressed = flow.ensureBox();
+  await wait(0);
+  assert.equal(h.calls.replaces.length, 0);
+  saving.open();
+  await pressed;
+  assert.deepEqual([h.log.boxes.length, h.calls.replaces.length], [1, 1]);
+  assert.equal(endnotes(h.log.boxes[0].bytes), 0);
+  assert.equal(endnotes(h.calls.replaces[0].bytes), 1);
+  assert.equal(flow.getState().boxAnswersKey, answersKey(flow.getState().answers));
+});
+
+test("휴대폰: 갈아 끼우는 중에 또 고치고 누르면 — 끝난 뒤 최신 정답으로 한 번 더", async () => {
+  const replacing = gate();
+  const { flow, calls } = await onPhone({ replaceGate: firstWaits(replacing.closed) });
+  flow.setAnswer(0, MC3);
+  await until(flow, () => calls.replaces.length === 1);
+  assert.equal(flow.getState().boxSync, "syncing");
+  assert.equal(flow.getState().box.status, "saved", "줄 번호를 잃지 않게 보관 상태는 그대로");
+  assert.equal(press(flow), null);
+  flow.setAnswer(1, SHORT12);
+  const pressed = flow.ensureBox();
+  replacing.open();
+  await pressed;
+  assert.equal(calls.replaces.length, 2);
+  assert.equal(endnotes(calls.replaces[1].bytes), 2);
+  assert.equal(flow.getState().boxAnswersKey, answersKey(flow.getState().answers));
+  await quietPassed();
+  assert.equal(calls.replaces.length, 2);
+});
+
+test("휴대폰: 누르지 않아도, 갈아 끼우는 중에 바뀐 정답은 다시 예약해 갈아 끼운다", async () => {
+  const replacing = gate();
+  const { flow, calls } = await onPhone({ replaceGate: firstWaits(replacing.closed) });
+  flow.setAnswer(0, MC3);
+  await until(flow, () => calls.replaces.length === 1);
+  flow.setAnswer(1, SHORT12);
+  await quietPassed();
+  assert.equal(calls.replaces.length, 1, "한 번에 하나만");
+  replacing.open();
+  await until(flow, () => calls.replaces.length === 2 && flow.getState().boxSync === "idle");
+  assert.equal(endnotes(calls.replaces[1].bytes), 2);
+});
+
+test("휴대폰: 서버가 '이미 공유한 줄'이라 하면 shared — 더는 갈아 끼우지 않는다", async () => {
+  const { flow, calls } = await onPhone({ replies: ["shared"] });
+  flow.setAnswer(0, MC3);
+  await until(flow, () => flow.getState().boxSync === "shared");
+  flow.setAnswer(1, SHORT12);
+  await quietPassed();
+  await flow.ensureBox();
+  assert.equal(calls.replaces.length, 1);
+  assert.deepEqual([flow.getState().box.status, flow.getState().box.id], ["saved", "file-1"]);
+});
+
+test("휴대폰: busy 는 잠깐 뒤 한 번 더, 그래도 안 되면 failed — 다음 누름에서 다시", async () => {
+  const { flow, calls } = await onPhone({ replies: ["busy", "busy", "replaced"] });
+  flow.setAnswer(0, MC3);
+  await until(flow, () => flow.getState().boxSync === "failed");
+  await quietPassed();
+  assert.equal(calls.replaces.length, 2);
+  await flow.ensureBox();
+  assert.equal(calls.replaces.length, 3);
+  assert.equal(flow.getState().boxSync, "idle");
+});
+
+test("휴대폰: 갈아 끼우기에 실패해도 줄 번호를 잃지 않는다. 정답을 되돌리면 낡지 않아 failed 를 거둔다", async () => {
+  const { flow, calls } = await onPhone({ replies: ["failed"] });
+  flow.setAnswer(0, MC3);
+  await until(flow, () => flow.getState().boxSync === "failed");
+  assert.deepEqual([flow.getState().box.status, flow.getState().box.id], ["saved", "file-1"]);
+  flow.setAnswer(0, null);
+  assert.equal(flow.getState().boxSync, "idle");
+  await quietPassed();
+  assert.equal(calls.replaces.length, 1);
+});
+
+test("휴대폰: 4MB 를 넘는 파일은 미리 보관하지 않고(지금처럼 누를 때 한 번), 갈아 끼우지도 않는다", async () => {
+  const big = new Uint8Array(PNG.length + 5 * 1024 * 1024);
+  randomFillSync(big);
+  big.set(PNG);
+  const h = phoneHarness({ count: 2, problem: (idx) => (idx === 1 ? reply(200, { status: "failed", idx, reason: "unreadable", retryable: false }) : okProblem(idx)) });
+  const prepare = h.deps.prepare;
+  h.deps.prepare = async (onProgress, signal) => (await prepare(onProgress, signal)).map((p, i) => (i === 1 ? { ...p, image: big } : p));
+  const flow = startOn(h.deps);
+  await flow.idle();
+  assert.ok(flow.getState().file.bytes!.length > 4 * 1024 * 1024, "시험용 파일이 4MB 를 넘어야 한다");
+  await quietPassed();
+  assert.equal(h.log.boxes.length, 0);
+  await flow.ensureBox();
+  assert.equal(h.log.boxes.length, 1);
+  flow.setAnswer(0, MC3);
+  const pressKey = answersKey(flow.getState().answers);
+  await flow.ensureBox();
+  assert.equal(h.calls.replaces.length, 0);
+  assert.equal(flow.getState().boxSync, "failed");
+  assert.equal(blockedByStaleBox(flow.getState(), pressKey), false, "바꿀 수 없는 크기는 지금처럼 보관본을 보내고 안내한다");
+});
+
+test("한 번에 보내기: 같은 클릭 안에서 링크 켜기 1번 → 보내기 1번(사이에 await 없음), 200 이면 shared", async () => {
+  const { flow, calls } = await onPhone();
+  const order: string[] = [];
+  const result = flow.linkInClick((link) => () => {
+    order.push(`send:${link.url}`, `enables:${calls.enables.length}`);
+    return true;
+  });
+  order.push("returned");
+  assert.deepEqual(order, [`send:${LINK}`, "enables:1", "returned"]);
+  assert.deepEqual(result, { value: true, url: LINK });
+  assert.equal(flow.getState().boxSync, "shared", "누른 순간부터 그 파일은 잠긴다");
+  await until(flow, () => flow.getState().share?.active === true);
+  assert.equal(flow.getState().linkNotice, null);
+  assert.deepEqual(press(flow), { value: true, url: LINK });
+  assert.equal(calls.enables.length, 1, "켜진 링크는 다시 켜지 않는다");
+});
+
+test("한 번에 보내기: 보낼 준비(SDK)가 안 됐으면 링크를 켜지 않는다", async () => {
+  const { flow, calls } = await onPhone();
+  assert.equal(flow.linkInClick(() => null), null);
+  assert.deepEqual(calls.enables, []);
+});
+
+test("한 번에 보내기: 주소를 못 받았으면 지금 흐름으로, 누를 때 다시 받는다", async () => {
+  const { flow, calls } = await onPhone({ prepare: { kind: "retry" } });
+  assert.equal(flow.getState().share, null);
+  assert.equal(press(flow), null);
+  await flow.ensureBox();
+  await wait(0);
+  assert.equal(calls.prepares.length, 2);
+});
+
+test("미리 받은 답이 이미 켜진 링크면 shared — 정답을 고쳐도 갈아 끼우지 않고, 켜기 없이 바로 보낸다", async () => {
+  const { flow, calls } = await onPhone({ prepare: okLink({ active: true }) });
+  assert.equal(flow.getState().boxSync, "shared");
+  flow.setAnswer(0, MC3);
+  await quietPassed();
+  assert.equal(calls.replaces.length, 0);
+  assert.deepEqual(press(flow), { value: true, url: LINK });
+  assert.equal(calls.enables.length, 0);
+});
+
+test("켜기 답: 주소가 다르면 새 주소로 바꾸고 '아직 열리지 않아요'", async () => {
+  const { flow } = await onPhone({ enable: [okLink({ url: OTHER_LINK })] });
+  press(flow);
+  await until(flow, () => flow.getState().linkNotice === "not_open");
+  assert.equal(flow.getState().share?.url, OTHER_LINK);
+  assert.equal(flow.getState().boxSync, "shared");
+});
+
+for (const [kind, label] of [
+  ["auth", "401"],
+  ["gone", "404·410"],
+] as const) {
+  test(`켜기 답: ${label} — 다시 하지 않고 받아 둔 주소를 거둔다`, async () => {
+    const { flow, calls } = await onPhone({ enable: [{ kind }] });
+    press(flow);
+    await until(flow, () => flow.getState().linkNotice === kind);
+    await quietPassed();
+    assert.equal(flow.getState().share, null);
+    assert.equal(flow.getState().boxSync, "shared", "이미 내보낸 주소라 파일은 더 바꾸지 않는다");
+    assert.equal(calls.enables.length, 1);
+  });
+}
+
+test("켜기 답: 네트워크·5xx·429 는 3번까지 다시, 안 되면 안내. 화면으로 돌아오면 한 번 더", async () => {
+  const retry: ShareReply = { kind: "retry" };
+  const { flow, calls } = await onPhone({ enable: [retry, retry, retry, retry] });
+  press(flow);
+  await until(flow, () => flow.getState().linkNotice === "not_open");
+  assert.equal(calls.enables.length, 4);
+  assert.equal(flow.getState().share?.active, false);
+  assert.equal(flow.getState().boxSync, "shared", "켜기에 실패했어도 내보낸 주소라 파일은 잠긴다");
+  assert.equal(calls.visible.size, 1);
+  [...calls.visible].forEach((fn) => fn());
+  await until(flow, () => flow.getState().share?.active === true);
+  assert.equal(flow.getState().linkNotice, null);
+  assert.equal(calls.enables.length, 5);
+  assert.equal(calls.visible.size, 0, "확인됐으면 더 지켜보지 않는다");
+});
+
+test("켜기 답: 다시 해서 되면 안내 없이 shared", async () => {
+  const { flow, calls } = await onPhone({ enable: [{ kind: "retry" }, okLink()] });
+  press(flow);
+  await until(flow, () => flow.getState().share?.active === true);
+  assert.equal(calls.enables.length, 2);
+  assert.equal(flow.getState().linkNotice, null);
+});
+
+test("켜는 중에는 갈아 끼우지 않는다 — 켜진 뒤에는 shared 라 파일이 바뀌지 않는다", async () => {
+  const enabling = gate();
+  const { flow, calls } = await onPhone({ enableGate: () => enabling.closed });
+  press(flow);
+  flow.setAnswer(0, MC3);
+  await quietPassed();
+  assert.equal(calls.replaces.length, 0);
+  enabling.open();
+  await until(flow, () => flow.getState().share?.active === true);
+  await quietPassed();
+  assert.equal(calls.replaces.length, 0);
+});
+
+test("느린 길의 켜기(enableLink): 성공이면 shared, 401 이면 auth", async () => {
+  const ok = await onPhone();
+  assert.deepEqual(await ok.flow.enableLink(), okLink());
+  assert.equal(ok.flow.getState().boxSync, "shared");
+  assert.equal(ok.flow.getState().share?.active, true);
+
+  const out = await onPhone({ enable: [{ kind: "auth" }] });
+  assert.deepEqual(await out.flow.enableLink(), { kind: "auth" });
+  assert.equal(out.flow.getState().linkNotice, "auth");
+  assert.equal(out.flow.getState().share, null);
+});
+
+test("누른 순간의 정답을 파일함에 못 넣었으면 보내지 않는다(blockedByStaleBox) — 누른 뒤에 고친 것은 막지 않는다", async () => {
+  const failing = await onPhone({ replies: ["failed"] });
+  failing.flow.setAnswer(0, MC3);
+  const pressKey = answersKey(failing.flow.getState().answers);
+  await failing.flow.ensureBox();
+  assert.equal(blockedByStaleBox(failing.flow.getState(), pressKey), true);
+
+  const fine = await onPhone();
+  fine.flow.setAnswer(0, MC3);
+  const key = answersKey(fine.flow.getState().answers);
+  await fine.flow.ensureBox();
+  fine.flow.setAnswer(1, SHORT12); // 누른 뒤에 고친 것
+  assert.equal(blockedByStaleBox(fine.flow.getState(), key), false);
+
+  const shared = await onPhone({ replies: ["shared"] });
+  shared.flow.setAnswer(0, MC3);
+  const sharedKey = answersKey(shared.flow.getState().answers);
+  await shared.flow.ensureBox();
+  assert.equal(blockedByStaleBox(shared.flow.getState(), sharedKey), false, "이미 공유한 파일은 정해진 대로 보낸다");
+});
+
+test("휴대폰: 지난 결과를 다시 열면 주소를 받고, 보관본이 낡았으면 갈아 끼운다", async () => {
+  const h = harness();
+  const first = start(h.deps);
+  await first.idle();
+  await first.ensureBox(); // PC 에서 정답 없이 보관
+  first.setAnswer(0, MC3);
+  await first.saveAnswers();
+
+  const fake = phoneFake();
+  h.deps.phone = fake.phone;
+  const past = openPastFlow(structuredClone([...h.stored.values()][0]), first.getState().images, h.deps, HINT);
+  await past.idle();
+  await until(past, () => fake.calls.replaces.length === 1 && past.getState().boxSync === "idle");
+  assert.deepEqual(fake.calls.prepares, ["file-1"]);
+  assert.equal(endnotes(fake.calls.replaces[0].bytes), 1);
+  assert.equal(h.log.boxes.length, 1, "새 줄을 만들지 않는다");
+  assert.deepEqual(fake.calls.enables, [], "내보낸 적 없는 줄은 열었다고 켜지 않는다");
+});
+
+test("휴대폰: 보관한 적 없는 지난 결과를 열면 그때 미리 보관한다", async () => {
+  const h = harness();
+  const first = start(h.deps);
+  await first.idle();
+  const fake = phoneFake();
+  h.deps.phone = fake.phone;
+  const past = openPastFlow(structuredClone([...h.stored.values()][0]), first.getState().images, h.deps, HINT);
+  await past.idle();
+  await wait(0);
+  assert.equal(past.getState().box.status, "saved");
+  assert.equal(h.log.boxes.length, 1);
+  assert.deepEqual(fake.calls.prepares, ["file-1"]);
+});
+
+test("휴대폰: 로그아웃·다른 계정이면 받아 둔 주소를 버리고 더는 요청하지 않는다", async () => {
+  const { flow, calls } = await onPhone();
+  flow.setAnswer(0, MC3);
+  flow.forget();
+  await quietPassed();
+  assert.equal(flow.getState().share, null);
+  assert.equal(calls.replaces.length, 0);
+  assert.equal(press(flow), null);
+  assert.equal(calls.enables.length, 0);
+});
+
+test("보관 기록: 파일함 쓰기가 아닌 저장은 적혀 있는 보관 기록(정답 열쇠)을 되돌리지 않는다", () => {
+  const prev = pastJob({ fileBox: { id: "F", expiresAt: "x", answersKey: "new" } });
+  assert.equal(mergeJob(prev, pastJob({ fileBox: { id: "F", expiresAt: "x", answersKey: "old" } })).fileBox?.answersKey, "new");
+  assert.equal(mergeJob(prev, pastJob({ fileBox: { id: "F", expiresAt: "x", answersKey: "newer" }, boxPending: null })).fileBox?.answersKey, "newer");
+});
+
+// ───────────── 독립 검수 반영(12-28): 링크 안내 거두기 · 내보낸 주소의 파일 잠금 ─────────────
+
+/** 켜기의 답이 다른 주소 — 먼저 보낸 링크는 열리지 않아 안내가 떠 있다. 다시 켜도 서버는 같은 주소를 준다 */
+async function mismatched() {
+  const h = await onPhone({ enable: [okLink({ url: OTHER_LINK }), okLink({ url: OTHER_LINK })] });
+  press(h.flow);
+  await until(h.flow, () => h.flow.getState().linkNotice === "not_open");
+  return h;
+}
+const failedSend = (flow: Flow) => flow.linkInClick(() => () => false);
+const copyPress = (flow: Flow, copied: boolean) => flow.linkInClick(() => () => Promise.resolve(copied));
+const retries = (): ShareReply[] => Array.from({ length: 4 }, (): ShareReply => ({ kind: "retry" }));
+
+test("안내 거두기: 주소가 달랐던 뒤 켜진 주소로 보내기·복사가 성공하면 '아직 열리지 않아요'를 거둔다", async () => {
+  const sent = await mismatched();
+  assert.deepEqual(press(sent.flow), { value: true, url: OTHER_LINK });
+  assert.equal(sent.flow.getState().linkNotice, null);
+
+  const copied = await mismatched();
+  const result = copyPress(copied.flow, true)!;
+  assert.equal(copied.flow.getState().linkNotice, "not_open", "복사가 끝나기 전에는 그대로");
+  await result.value;
+  assert.equal(copied.flow.getState().linkNotice, null);
+});
+
+test("안내 거두기: 실패한 보내기·복사는 안내를 남긴다", async () => {
+  const { flow } = await mismatched();
+  failedSend(flow);
+  assert.equal(flow.getState().linkNotice, "not_open");
+  await copyPress(flow, false)!.value;
+  assert.equal(flow.getState().linkNotice, "not_open");
+});
+
+test("안내 거두기: 느린 길 — 켜기 확인만으로는 거두지 않고, 전해졌다고 알리면(linkDelivered) 거둔다", async () => {
+  const { flow } = await mismatched();
+  await flow.enableLink();
+  assert.equal(flow.getState().linkNotice, "not_open", "아직 새 주소를 보내지 않았다");
+  flow.linkDelivered(LINK); // 열리지 않는 옛 주소
+  assert.equal(flow.getState().linkNotice, "not_open");
+  flow.linkDelivered(OTHER_LINK);
+  assert.equal(flow.getState().linkNotice, null);
+});
+
+test("느린 길의 켜기가 네트워크로 실패하면 앞선 '로그인 풀림·파일 없음' 안내를 거둔다(안내는 하나만)", async () => {
+  for (const kind of ["auth", "gone"] as const) {
+    const { flow } = await onPhone({ enable: [{ kind }, { kind: "retry" }] });
+    press(flow);
+    await until(flow, () => flow.getState().linkNotice === kind);
+    assert.deepEqual(await flow.enableLink(), { kind: "retry" });
+    assert.equal(flow.getState().linkNotice, null);
+  }
+});
+
+test("갈아 끼우기에 실패해 낡은 채 멈춘 파일은 한 번에 보내지 않는다 — 켜기도 없다", async () => {
+  const { flow, calls } = await onPhone({ replies: ["failed"] });
+  flow.setAnswer(0, MC3);
+  await until(flow, () => flow.getState().boxSync === "failed");
+  await quietPassed(); // 예약도 도는 일도 없다
+  assert.equal(press(flow), null);
+  assert.deepEqual(calls.enables, []);
+});
+
+test("덜 쓴 수식만 넣으면 파일이 그대로라 갈아 끼우지 않고 바로 보낸다", async () => {
+  const { flow, calls } = await onPhone();
+  flow.setAnswer(0, { kind: "formula", text: "sqrt(" });
+  await quietPassed();
+  assert.equal(calls.replaces.length, 0);
+  assert.deepEqual(press(flow), { value: true, url: LINK });
+});
+
+test("켜기(느린 길)가 끝날 때까지 갈아 끼우기는 줄을 선다 — 안 켜졌으면 그 뒤에 바꾼다", async () => {
+  const enabling = gate();
+  const { flow, calls } = await onPhone({ enable: [{ kind: "auth" }], enableGate: () => enabling.closed });
+  const enabled = flow.enableLink();
+  flow.setAnswer(0, MC3);
+  await quietPassed();
+  assert.equal(calls.replaces.length, 0);
+  enabling.open();
+  await enabled;
+  await until(flow, () => calls.replaces.length === 1);
+  assert.equal(calls.replaces.length, 1);
+});
+
+test("켜기를 기다리는 사이 화면이 닫혔으면(dispose) 갈아 끼우지 않는다", async () => {
+  const enabling = gate();
+  const { flow, calls } = await onPhone({ enable: [{ kind: "auth" }], enableGate: () => enabling.closed });
+  const enabled = flow.enableLink();
+  flow.setAnswer(0, MC3);
+  await quietPassed();
+  flow.dispose();
+  enabling.open();
+  await enabled;
+  await quietPassed();
+  assert.equal(calls.replaces.length, 0);
+});
+
+for (const [name, enable, notice] of [
+  ["켜기 4번 실패", retries(), "not_open"],
+  ["켜기 401", [{ kind: "auth" }] as ShareReply[], "auth"],
+] as const) {
+  test(`내보낸 주소: ${name} 뒤에 정답을 고쳐도 그 줄의 파일을 바꾸지 않는다`, async () => {
+    const { flow, calls } = await onPhone({ enable: [...enable] });
+    press(flow);
+    await until(flow, () => flow.getState().linkNotice === notice);
+    flow.setAnswer(0, MC3);
+    await quietPassed();
+    await flow.ensureBox();
+    assert.equal(calls.replaces.length, 0);
+    assert.equal(flow.getState().boxSync, "shared");
+  });
+}
+
+test("내보낸 주소: 보내기가 실패로 돌아와도(false) 안전한 쪽 — 바꾸지 않는다", async () => {
+  const { flow, calls } = await onPhone({ enable: retries() });
+  failedSend(flow);
+  flow.setAnswer(0, MC3);
+  await quietPassed();
+  await flow.ensureBox();
+  assert.equal(calls.replaces.length, 0);
+});
+
+test("내보내지 않았으면(보낼 준비가 안 됨) 지금처럼 갈아 끼운다", async () => {
+  const { flow, calls } = await onPhone();
+  assert.equal(flow.linkInClick(() => null), null);
+  flow.setAnswer(0, MC3);
+  await until(flow, () => calls.replaces.length === 1);
+  assert.equal(calls.replaces.length, 1);
+});
+
+test("내보낸 주소: 화면에 돌아와 다시 켜는 동안에도 갈아 끼우기는 나가지 않는다", async () => {
+  let enables = 0;
+  const back = gate();
+  const { flow, calls } = await onPhone({ enable: retries(), enableGate: () => (++enables === 5 ? back.closed : Promise.resolve()) });
+  press(flow);
+  await until(flow, () => flow.getState().linkNotice === "not_open");
+  [...calls.visible].forEach((fn) => fn());
+  flow.setAnswer(0, MC3);
+  await quietPassed();
+  assert.equal(calls.replaces.length, 0);
+  back.open();
+  await until(flow, () => flow.getState().linkNotice === null);
+  await quietPassed();
+  assert.equal(calls.replaces.length, 0);
+});
+
+test("내보낸 주소: 지난 변환 기록에 남기고, 뒤의 정답 저장이 지우지 않는다", async () => {
+  const { flow, stored } = await onPhone({ enable: retries() });
+  const box = () => [...stored.values()][0].fileBox;
+  assert.equal(box()?.sent, undefined, "준비만 한 것은 적지 않는다");
+  press(flow);
+  await wait(10);
+  assert.equal(box()?.sent, true);
+  flow.setAnswer(0, MC3);
+  await flow.saveAnswers();
+  assert.equal(box()?.sent, true);
+});
+
+/** 보내기를 눌렀지만 켜기를 확인하지 못한 채 화면이 닫힌 기록(그 뒤 정답을 고쳤다) */
+async function closedAfterSend() {
+  const h = await onPhone({ enable: retries() });
+  press(h.flow);
+  h.flow.setAnswer(0, MC3);
+  await h.flow.saveAnswers();
+  await until(h.flow, () => h.flow.getState().linkNotice === "not_open");
+  h.flow.dispose();
+  return { ...h, job: structuredClone([...h.stored.values()][0]) };
+}
+
+test("내보낸 주소: 다시 열면 파일을 바꾸지 않고, 꺼져 있으면 켠다", async () => {
+  const h = await closedAfterSend();
+  const again = phoneFake();
+  h.deps.phone = again.phone;
+  const past = openPastFlow(h.job, h.flow.getState().images, h.deps, HINT);
+  assert.equal(past.getState().boxSync, "shared");
+  await past.idle();
+  await until(past, () => past.getState().share?.active === true);
+  await quietPassed();
+  await past.ensureBox();
+  assert.equal(again.calls.replaces.length, 0);
+  assert.deepEqual(again.calls.enables, ["file-1"]);
+});
+
+test("내보낸 주소: 다시 열었을 때 이미 켜져 있으면 켜기를 부르지 않는다", async () => {
+  const h = await closedAfterSend();
+  const again = phoneFake({ prepare: okLink({ active: true }) });
+  h.deps.phone = again.phone;
+  const past = openPastFlow(h.job, h.flow.getState().images, h.deps, HINT);
+  await past.idle();
+  await quietPassed();
+  assert.deepEqual([again.calls.replaces.length, again.calls.enables.length], [0, 0]);
+});
+
+test("내보낸 주소: 주소를 받는 사이 화면이 닫히면 켜기를 시작하지 않는다 — 지켜보기도 남지 않는다", async () => {
+  const h = await closedAfterSend();
+  const again = phoneFake();
+  let past!: Flow;
+  h.deps.phone = {
+    ...again.phone,
+    link: (id, mode) => {
+      if (mode === "prepare") past.dispose();
+      return again.phone.link(id, mode);
+    },
+  };
+  past = openPastFlow(h.job, h.flow.getState().images, h.deps, HINT);
+  await past.idle();
+  await quietPassed();
+  assert.deepEqual([again.calls.enables.length, again.calls.visible.size], [0, 0]);
+});
+
+test("내보낸 주소: 다른 탭이 내보낸 줄이면(기록) 이 탭도 바꾸지 않는다", async () => {
+  const { flow, calls, stored } = await onPhone();
+  const [id, job] = [...stored.entries()][0];
+  stored.set(id, { ...job, fileBox: { ...job.fileBox!, sent: true } });
+  flow.setAnswer(0, MC3);
+  await quietPassed();
+  await flow.ensureBox();
+  assert.equal(calls.replaces.length, 0);
+  assert.equal(flow.getState().boxSync, "shared");
+});
+
+test("보관 기록: '주소를 내보냄' 표시는 같은 줄이면 어느 쪽 저장에도 지워지지 않는다", () => {
+  const box = { id: "F", expiresAt: "x" };
+  const sent = pastJob({ fileBox: { ...box, sent: true } });
+  const plain = pastJob({ fileBox: box });
+  assert.equal(mergeJob(sent, plain).fileBox?.sent, true);
+  assert.equal(mergeJob(plain, sent).fileBox?.sent, true);
+  assert.equal(mergeJob(sent, pastJob({ fileBox: box, boxPending: null })).fileBox?.sent, true);
+  assert.equal(mergeJob(sent, pastJob({ fileBox: null, boxPending: null })).fileBox?.sent, true);
+  assert.equal(mergeJob(pastJob({ fileBox: null }), sent).fileBox?.sent, true);
+  assert.equal(mergeJob(sent, pastJob({ fileBox: { id: "G", expiresAt: "x" }, boxPending: null })).fileBox?.sent, undefined, "다른 줄이면 따라가지 않는다");
+  assert.equal(mergeJob(plain, plain).fileBox?.sent, undefined);
 });

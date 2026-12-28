@@ -56,7 +56,7 @@ export default function ConvertStage({
 }: {
   state: FlowState;
   /** 결과 화면이 정답을 넣고(setAnswer) 받을 때 최신 파일을 만들고 파일함에 보관하는(ensureFile·ensureBox) 데 쓴다 */
-  flow: Pick<Flow, "ensureFile" | "ensureBox" | "setAnswer" | "setAnswers" | "getState">;
+  flow: Pick<Flow, "ensureFile" | "ensureBox" | "setAnswer" | "setAnswers" | "getState" | "linkInClick" | "enableLink" | "linkDelivered">;
   /** 문서가 이 화면에 열려 있어 문제를 다시 고를 수 있는지 */
   canPickAgain: boolean;
   onCancel: () => void;

@@ -25,6 +25,54 @@ export function tapButtonPlaces(input: { tap: boolean; barShown: boolean }): { b
   };
 }
 
+/**
+ * '파일함·카카오톡 파일에는 고친 정답이 아직' 안내를 보일지(12-28 단위 B). PC 는 낡으면 늘 보인다(갈아 끼우지 않는다).
+ * 휴대폰은 곧 갈아 끼우므로(idle·syncing) 숨기고, 이미 공유해 더 바꾸지 않거나(shared) 바꾸지 못했을 때(failed)만 보인다.
+ */
+export function staleNoticeVisible(input: { stale: boolean; phone: boolean; boxSync: "idle" | "syncing" | "failed" | "shared" }): boolean {
+  return input.stale && (!input.phone || input.boxSync === "shared" || input.boxSync === "failed");
+}
+
+/**
+ * 휴대폰의 '보낸 뒤 한 줄'([다시 보내기]·[링크 복사])과 링크 안내를 어디에 둘지 — [카카오톡 열기]와 같은 규칙:
+ * 아래 막대가 보이면 막대에만, 아니면 카드 아래에만. 두 번째 누름을 기다리는 동안(tap)과 PC 에는 없다.
+ * resend: 버튼 두 개를 보일지(보낸 적이 있고 그 줄의 주소를 쥐고 있을 때). notice: 링크 안내가 있는지 — 있으면 버튼이 없어도 자리를 연다.
+ */
+export function linkBlockPlaces(input: {
+  phone: boolean;
+  sent: boolean;
+  hasLink: boolean;
+  notice: boolean;
+  tap: boolean;
+  barShown: boolean;
+}): { bar: boolean; inline: boolean; resend: boolean } {
+  const resend = input.phone && !input.tap && input.sent && input.hasLink;
+  const shown = resend || (input.phone && !input.tap && input.notice);
+  return { bar: shown && input.barShown, inline: shown && !input.barShown, resend };
+}
+
+/**
+ * 누른 결과 안내(복사됨·보내지 못함 등)를 아래 막대에도 보일지. 그 안내 줄은 파일 카드 아래에 있어, 휴대폰에서 막대로 눌렀을 때는 화면 밖이다.
+ * [카카오톡 열기] 안내가 이미 막대에 있으면(tapInBar) 같은 말을 두 번 하지 않는다. PC 는 지금 그대로다.
+ */
+export const messageInBar = (input: { phone: boolean; barShown: boolean; tapInBar: boolean; message: string }): boolean =>
+  input.phone && input.barShown && !input.tapInBar && input.message !== "";
+
+/** 도는 중에 다시 눌리면 버린다. run 은 부른 그 자리에서 바로 시작한다(클릭 안에서 해야 하는 복사가 있다) */
+export async function oneAtATime(busy: { current: boolean }, run: () => Promise<void>): Promise<void> {
+  if (busy.current) return;
+  busy.current = true;
+  try {
+    await run();
+  } finally {
+    busy.current = false;
+  }
+}
+
+/** 안내 문구가 가리키는 받기 버튼 이름 — 문구는 PC 이름([한글 파일 받기])으로 적혀 있고, 휴대폰에는 다른 이름의 버튼이 있다 */
+export const nameReceiveButton = (line: string, phone: boolean, mobileName: string): string =>
+  phone ? line.replaceAll("[한글 파일 받기]", `[${mobileName}]`) : line;
+
 export type Emphasis = "primary" | "outline";
 
 /**

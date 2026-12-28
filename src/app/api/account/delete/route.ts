@@ -5,7 +5,9 @@ import { emailLedgerHmac, EMAIL_LEDGER_RETENTION_DAYS } from "@/lib/email-ledger
 import {
   FILE_BOX_BUCKET,
   UPLOAD_URL_GRACE_MS,
+  emptyFolder,
   filePath,
+  hasReplaceTrace,
   isMissingTableError,
   previewImagePath,
   removeInChunks,
@@ -15,6 +17,10 @@ import { NextRequest, NextResponse } from "next/server";
 // 오입력·자동화 시도 방지: 계정당 10분에 5회
 const DELETE_RATE_LIMIT = 5;
 const DELETE_RATE_LIMIT_WINDOW_MS = 10 * 60_000;
+
+export const maxDuration = 60;
+/** 갈아 끼운 줄의 폴더를 비우는 데 쓰는 시간. 넘으면 남은 것은 3시간 뒤 cron 이 회원 폴더째 비운다 */
+const FOLDER_BUDGET_MS = 30_000;
 
 /**
  * 회원 탈퇴(B8). 마이페이지에서 이메일 재입력 확인 후 호출된다.
@@ -189,10 +195,12 @@ export async function POST(request: NextRequest) {
   //      나눠 지운다(요청당 상한). 표가 아직 없을 때(0030 미적용)만 건너뛰고, 그 밖의 조회
   //      오류는 탈퇴를 멈춘다 — 경로를 잃은 채 계정이 지워지면 파일이 영영 남는다.
   const fileBoxPaths: string[] = [];
+  const replacedFolders: string[] = []; // 파일을 갈아 끼운 흔적이 있는 줄 — 이름이 정해져 있지 않아 폴더째 비운다
+  const within = (at: string | null) => !!at && Date.now() - new Date(at).getTime() < UPLOAD_URL_GRACE_MS;
   for (let from = 0; ; from += 1000) {
     const { data: stored, error: storedError } = await admin
       .from("stored_files")
-      .select("id")
+      .select("id, replaced_at, pending_nonce, pending_upload_at, file_deleted_at")
       .eq("user_id", user.id)
       .order("id")
       .range(from, from + 999);
@@ -208,11 +216,25 @@ export async function POST(request: NextRequest) {
       );
     }
     for (const r of stored ?? []) {
-      fileBoxPaths.push(filePath(user.id, r.id), previewImagePath(user.id, r.id));
+      if (!hasReplaceTrace(r)) fileBoxPaths.push(filePath(user.id, r.id), previewImagePath(user.id, r.id));
+      // 이미 비운 줄(지움 표시 + 늦게 올라올 것이 없을 만큼 지남)은 다시 열지 않는다
+      else if (!r.file_deleted_at || within(r.pending_upload_at) || within(r.replaced_at)) replacedFolders.push(`${user.id}/${r.id}`);
     }
     if (!stored || stored.length < 1000) break;
   }
-  const fileBoxError = await removeInChunks(admin.storage.from(FILE_BOX_BUCKET), fileBoxPaths);
+  const fileBoxStorage = admin.storage.from(FILE_BOX_BUCKET);
+  let fileBoxError = await removeInChunks(fileBoxStorage, fileBoxPaths);
+  const foldersStarted = Date.now();
+  let foldersLeft = 0;
+  for (let i = 0; !fileBoxError && i < replacedFolders.length; i += 10) {
+    if (Date.now() - foldersStarted >= FOLDER_BUDGET_MS) {
+      foldersLeft = replacedFolders.length - i;
+      console.warn("[account/delete] file box folders left for cron", { user_id: user.id, left: foldersLeft });
+      break;
+    }
+    const errors = await Promise.all(replacedFolders.slice(i, i + 10).map((folder) => emptyFolder(fileBoxStorage, folder)));
+    fileBoxError = errors.find((e) => e !== null) ?? null;
+  }
   if (fileBoxError) {
     console.error("[account/delete] file box removal failed", {
       user_id: user.id,
@@ -229,7 +251,8 @@ export async function POST(request: NextRequest) {
     user_id: user.id,
     purge_after: new Date(Date.now() + UPLOAD_URL_GRACE_MS).toISOString(),
   });
-  if (purgeError && !isMissingTableError(purgeError)) {
+  // 못 비운 폴더가 있으면 이 기록이 유일한 뒤처리 길이다 — 표가 없는 경우라도 멈춘다
+  if (purgeError && (foldersLeft > 0 || !isMissingTableError(purgeError))) {
     console.error("[account/delete] file box purge record failed", {
       user_id: user.id,
       error: purgeError.message,

@@ -402,6 +402,38 @@ test("§4: 보관 전·보관 뒤 정답을 고쳤을 때·카카오톡 문구�
   assert.match(result, /with_answers: filledCount\(/);
 });
 
+test("12-28 단위 B: 휴대폰 보내기 문구는 RESULT 에 두고 결과 화면이 가져다 쓴다 · 한 번에 보냈는지 계측한다", () => {
+  assert.match(code, /sentAsk: "카카오톡이 안 열렸거나 공유에 실패했나요\?"/);
+  assert.match(code, /sentAgain: "다시 보내기"/);
+  assert.match(code, /sentCopy: "링크 복사"/);
+  assert.match(code, /linkNotOpen: "보낸 링크가 아직 열리지 않아요\. \[다시 보내기\]를 눌러 주세요\."/);
+  const result = codeOf(component("ResultScreen.tsx"));
+  assert.match(code, /sentAskShort: "공유에 실패했나요\?"/);
+  for (const key of ["sentAsk", "sentAskShort", "sentAgain", "sentCopy", "linkNotOpen", "linkAuth", "linkCopied", "linkCopyFailed", "shareStaleFailed"]) {
+    assert.ok(result.includes(`RESULT.${key}`), `${key} 를 결과 화면이 쓴다`);
+  }
+  assert.match(result, /trackEvent\("web_share_kakao", \{ one_tap: /);
+  // 안내가 가리키는 받기 버튼 이름은 화면에 보이는 이름으로 바꿔 보인다(휴대폰은 [이 휴대폰에 받기])
+  assert.match(result, /\{receiveName\(RESULT\.boxStale\)\}/);
+  assert.match(result, /\{receiveName\(message\)\}/);
+});
+
+test("12-28 검수 반영: 결과 화면 — 전해진 주소를 흐름에 알리고, 막대가 보이면 안내를 막대에도, 안내는 한 번에 하나", () => {
+  const result = codeOf(component("ResultScreen.tsx"));
+  // 복사는 한 곳(copyShareLink)만 거쳐 성공을 알린다. 느린 길의 보내기도 알린다
+  assert.equal(result.match(/copyText\(/g)?.length, 1);
+  assert.match(result, /if \(copied\) flow\.linkDelivered\(url\);/);
+  assert.match(result, /flow\.linkDelivered\(link\.url\)/);
+  assert.match(result, /flow\.linkDelivered\(pending\.url\)/);
+  // 막대가 보이면(휴대폰) 누른 결과 안내를 막대에 보이고, 카드 아래 것은 손가락 화면에서만 안 보이게(읽어 주기는 그대로)
+  assert.match(result, /messageInBar\(\{ phone: state\.phone, barShown: showBar && ready, tapInBar: tapPlaces\.bar, message \}\)/);
+  assert.match(result, /opacity-0 pointer-fine:opacity-100/);
+  // '아직 열리지 않아요'가 보이는 중이면 실패 안내를 덧붙이지 않는다
+  assert.equal(result.match(/linkNotice !== "not_open"/g)?.length, 2);
+  assert.match(result, /sent: kakaoSent \|\| state\.linkNotice === "not_open"/);
+  assert.match(result, /oneAtATime\(copying, /);
+});
+
 test("대외 문구 규칙: 화면 문구(주석 제외)에 'AI 해설'·'수학 OCR' 표현이 없다", () => {
   assert.equal(code.includes("AI 해설"), false, "'해설 생성'이라고 쓴다");
   assert.equal(code.includes("수학 OCR"), false);

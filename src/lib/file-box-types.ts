@@ -1,5 +1,8 @@
 // 내 파일함(D-054) — 서버·화면 공용 타입과 표시 규칙(브라우저에서도 쓰므로 node 모듈을 쓰지 않는다).
 
+/** 갈아 끼울 수 있는 파일 크기(웹 결과 화면이 정답을 고친 파일로 바꿀 때) — 화면은 이보다 크면 보내지 않고, 서버도 거절한다 */
+export const REPLACE_MAX_BYTES = 4 * 1024 * 1024;
+
 export type PreviewBlock =
   | { t: "text"; v: string; b?: boolean }
   | { t: "math"; v: string } // LaTeX, 글 안

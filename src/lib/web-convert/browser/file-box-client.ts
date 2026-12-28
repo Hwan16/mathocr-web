@@ -1,5 +1,5 @@
 // 내 파일함에 첫 보관(설계서 §2-8) — 앱과 같은 길: POST /api/files → 서명 주소에 올림 → /complete.
-// 파일 '교체'(정답을 고친 판)는 첫 판에 없다.
+// 정답을 고친 판으로 바꾸는 것은 휴대폰 결과 화면만 한다 — 같은 줄의 파일만 갈아 끼운다(replaceInFileBox).
 
 import type { Preview } from "../../file-box-types.ts";
 import { HWPX_MIME } from "./assemble.ts";
@@ -146,7 +146,59 @@ export async function setFileBoxChoice(enabled: boolean): Promise<boolean> {
   }
 }
 
-/** 카카오톡으로 보낼 받기 링크 */
+/** replaced: 갈아 끼움 · shared: 받기 링크가 켜진 줄이라 바꾸지 않음 · busy: 다른 요청이 바꾸는 중 */
+export type ReplaceOutcome = "replaced" | "shared" | "busy" | "failed";
+
+/** 같은 줄의 파일만 갈아 끼운다(휴대폰 결과 화면, 정답을 고쳤을 때). 줄 번호·링크·기한은 그대로 */
+export async function replaceInFileBox(fileId: string, bytes: Uint8Array): Promise<ReplaceOutcome> {
+  try {
+    const res = await fetch(`/api/files/${encodeURIComponent(fileId)}/content`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: new Blob([bytes as Uint8Array<ArrayBuffer>]),
+    });
+    if (res.ok) return "replaced";
+    if (res.status !== 409) return "failed";
+    const data = (await res.json().catch(() => null)) as { code?: unknown } | null;
+    return data?.code === "already_shared" ? "shared" : data?.code === "busy" ? "busy" : "failed";
+  } catch (err) {
+    console.warn("[web-convert] 파일함 파일 바꾸기 실패", err);
+    return "failed";
+  }
+}
+
+/** auth: 로그인이 풀림 · gone: 그 줄이 없거나 만료 · retry: 잠깐 뒤 다시 하면 될 수 있음 */
+export type ShareReply =
+  | { kind: "ok"; url: string; expiresAt: string; active: boolean }
+  | { kind: "auth" }
+  | { kind: "gone" }
+  | { kind: "retry" };
+
+/**
+ * 받기 링크 — prepare: 저장하지 않고 주소만 미리 받는다 · enable: 켠다.
+ * 켜기는 keepalive 로 보낸다 — 바로 다음에 카카오톡 앱으로 넘어가 화면이 가려져도 요청이 나가게.
+ */
+export async function requestShareLink(fileId: string, mode: "prepare" | "enable"): Promise<ShareReply> {
+  try {
+    const res = await fetch(`/api/files/${encodeURIComponent(fileId)}/share`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(mode === "prepare" ? { prepare: true } : {}),
+      ...(mode === "enable" ? { keepalive: true } : {}),
+    });
+    if (res.status === 401) return { kind: "auth" };
+    if ([400, 403, 404, 410].includes(res.status)) return { kind: "gone" };
+    const data = (await res.json().catch(() => null)) as { url?: unknown; expires_at?: unknown; active?: unknown } | null;
+    if (!res.ok || typeof data?.url !== "string") return { kind: "retry" };
+    // active 칸이 없는 답은 미리 받기를 모르는 옛 서버 — 그 요청으로 이미 켜졌다
+    const active = mode === "enable" || data.active !== false;
+    return { kind: "ok", url: data.url, expiresAt: typeof data.expires_at === "string" ? data.expires_at : "", active };
+  } catch {
+    return { kind: "retry" };
+  }
+}
+
+/** 카카오톡으로 보낼 받기 링크(PC — 누르면 켜고 주소를 받는다) */
 export async function shareLinkFor(fileId: string): Promise<{ url: string; expiresAt: string } | null> {
   try {
     const res = await postJson(`/api/files/${encodeURIComponent(fileId)}/share`, {});

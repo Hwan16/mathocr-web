@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { saveToFileBox, type BoxSaveInput } from "./file-box-client.ts";
+import { replaceInFileBox, requestShareLink, saveToFileBox, type BoxSaveInput } from "./file-box-client.ts";
 
 interface Call {
   method: string;
@@ -176,6 +176,96 @@ test("A3b: 다른 403(코드 없음)·5xx 는 거절이 아니라 일시 실패 
       assert.deepEqual(await saveToFileBox(input()), { status: "failed" }, String(reply.status));
     } finally {
       net.restore();
+    }
+  }
+});
+
+// ── 12-28 단위 B: 같은 줄의 파일 갈아 끼우기 · 받기 링크 미리 받기/켜기 ──
+
+/** 요청 내용(본문·keepalive)까지 모은다 */
+function recordingFetch(reply: Reply) {
+  const requests: Array<{ url: string; init: RequestInit }> = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    requests.push({ url: String(input), init });
+    if (reply instanceof Error) throw reply;
+    return new Response(reply.body === undefined ? "not json" : JSON.stringify(reply.body), { status: reply.status });
+  }) as typeof fetch;
+  return { requests, restore: () => void (globalThis.fetch = original) };
+}
+
+test("갈아 끼우기: PUT 으로 파일 바이트를 그대로 보내고, 답을 네 가지로 나눈다", async () => {
+  const cases: Array<[Reply, "replaced" | "shared" | "busy" | "failed"]> = [
+    [{ status: 200, body: { success: true } }, "replaced"],
+    [{ status: 409, body: { code: "already_shared" } }, "shared"],
+    [{ status: 409, body: { code: "busy" } }, "busy"],
+    [{ status: 404 }, "failed"],
+    [{ status: 413 }, "failed"],
+    [{ status: 429 }, "failed"],
+    [{ status: 500 }, "failed"],
+    [new Error("offline"), "failed"],
+  ];
+  for (const [reply, expected] of cases) {
+    const net = recordingFetch(reply);
+    try {
+      assert.equal(await replaceInFileBox("row-1", new Uint8Array([9, 8, 7])), expected);
+      const [{ url, init }] = net.requests;
+      assert.equal(url, "/api/files/row-1/content");
+      assert.equal(init.method, "PUT");
+      assert.deepEqual(init.headers, { "Content-Type": "application/octet-stream" });
+      assert.deepEqual(new Uint8Array(await (init.body as Blob).arrayBuffer()), new Uint8Array([9, 8, 7]));
+    } finally {
+      net.restore();
+    }
+  }
+});
+
+test("받기 링크 미리 받기: prepare 를 보내고, 켜졌는지(active)를 읽는다 — 칸이 없으면(옛 서버) 켜진 것으로 본다", async () => {
+  const body = { url: "https://mathocr.ai.kr/s/x", expires_at: "2027-01-10T00:00:00Z" };
+  for (const [active, expected] of [
+    [false, false],
+    [true, true],
+    [undefined, true],
+  ] as const) {
+    const net = recordingFetch({ status: 200, body: { ...body, ...(active === undefined ? {} : { active }) } });
+    try {
+      assert.deepEqual(await requestShareLink("row-1", "prepare"), { kind: "ok", url: body.url, expiresAt: body.expires_at, active: expected });
+      assert.equal(net.requests[0].url, "/api/files/row-1/share");
+      assert.equal(net.requests[0].init.method, "POST");
+      assert.equal(net.requests[0].init.body, JSON.stringify({ prepare: true }));
+      assert.equal(net.requests[0].init.keepalive, undefined);
+    } finally {
+      net.restore();
+    }
+  }
+});
+
+test("받기 링크 켜기: keepalive 로 보내고(화면이 카카오톡으로 넘어가도 나가게), 답을 나눈다", async () => {
+  const net = recordingFetch({ status: 200, body: { url: "https://mathocr.ai.kr/s/x", expires_at: "e", active: true } });
+  try {
+    assert.deepEqual(await requestShareLink("row-1", "enable"), { kind: "ok", url: "https://mathocr.ai.kr/s/x", expiresAt: "e", active: true });
+    assert.equal(net.requests[0].init.keepalive, true);
+    assert.equal(net.requests[0].init.body, "{}");
+  } finally {
+    net.restore();
+  }
+  const cases: Array<[Reply, "auth" | "gone" | "retry"]> = [
+    [{ status: 401 }, "auth"],
+    [{ status: 404 }, "gone"],
+    [{ status: 410 }, "gone"],
+    [{ status: 400 }, "gone"],
+    [{ status: 429 }, "retry"],
+    [{ status: 500 }, "retry"],
+    [{ status: 502 }, "retry"],
+    [{ status: 200, body: {} }, "retry"],
+    [new Error("offline"), "retry"],
+  ];
+  for (const [reply, kind] of cases) {
+    const failing = recordingFetch(reply);
+    try {
+      assert.deepEqual(await requestShareLink("row-1", "enable"), { kind }, reply instanceof Error ? "offline" : String(reply.status));
+    } finally {
+      failing.restore();
     }
   }
 });

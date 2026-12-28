@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import type { BoxStatus } from "./browser/conversion-flow.ts";
-import { chargeLink, joinNotes, kakaoButtonVisible, nextReceived, resultEmphasis, tapButtonPlaces, type ReceiveEvent } from "./share-rules.ts";
+import { chargeLink, joinNotes, kakaoButtonVisible, linkBlockPlaces, messageInBar, nameReceiveButton, nextReceived, oneAtATime, resultEmphasis, staleNoticeVisible, tapButtonPlaces, type ReceiveEvent } from "./share-rules.ts";
 
 test("A1c·A3b: 카카오톡 버튼 — 보관 전·보관 중·보관됨·실패는 보이고, 안 씀·묻는 중·답 보내는 중·거절은 숨긴다", () => {
   const expected: Record<BoxStatus, boolean> = {
@@ -143,4 +143,63 @@ test("A6: 안내 합치기 — 빈 안내는 빼고, 덜 쓴 수식 안내는 �
   assert.equal(joinNotes("", null, undefined, false), "");
   assert.equal(joinNotes(), "");
   assert.equal(joinNotes("  ", "수식 안내"), "수식 안내");
+});
+
+test("'고친 정답이 아직' 안내: PC 는 낡으면 늘, 휴대폰은 공유했거나 갈아 끼우기에 실패했을 때만(12-28 단위 B)", () => {
+  for (const boxSync of ["idle", "syncing", "failed", "shared"] as const) {
+    assert.equal(staleNoticeVisible({ stale: true, phone: false, boxSync }), true, `PC ${boxSync}`);
+    assert.equal(staleNoticeVisible({ stale: false, phone: true, boxSync }), false, `최신 ${boxSync}`);
+  }
+  assert.equal(staleNoticeVisible({ stale: true, phone: true, boxSync: "idle" }), false, "곧 갈아 끼운다");
+  assert.equal(staleNoticeVisible({ stale: true, phone: true, boxSync: "syncing" }), false);
+  assert.equal(staleNoticeVisible({ stale: true, phone: true, boxSync: "failed" }), true);
+  assert.equal(staleNoticeVisible({ stale: true, phone: true, boxSync: "shared" }), true);
+});
+
+test("보낸 뒤 한 줄·링크 안내 자리: 휴대폰에서만, 막대가 보이면 막대에만 — 두 번째 누름이 있을 땐 숨긴다", () => {
+  const base = { phone: true, sent: true, hasLink: true, notice: false, tap: false, barShown: false };
+  assert.deepEqual(linkBlockPlaces(base), { bar: false, inline: true, resend: true });
+  assert.deepEqual(linkBlockPlaces({ ...base, barShown: true }), { bar: true, inline: false, resend: true });
+  assert.deepEqual(linkBlockPlaces({ ...base, sent: false }), { bar: false, inline: false, resend: false }, "보내기 전");
+  assert.deepEqual(linkBlockPlaces({ ...base, hasLink: false }), { bar: false, inline: false, resend: false }, "주소를 거뒀으면 버튼 없음");
+  assert.deepEqual(linkBlockPlaces({ ...base, sent: false, notice: true }), { bar: false, inline: true, resend: false }, "안내는 보낸 것으로 안 세도 보인다");
+  assert.deepEqual(linkBlockPlaces({ ...base, hasLink: false, notice: true, barShown: true }), { bar: true, inline: false, resend: false });
+  assert.deepEqual(linkBlockPlaces({ ...base, tap: true }), { bar: false, inline: false, resend: false });
+  assert.deepEqual(linkBlockPlaces({ ...base, phone: false, notice: true }), { bar: false, inline: false, resend: false }, "PC 는 없다");
+});
+
+test("안내 속 받기 버튼 이름: 휴대폰은 실제로 보이는 버튼 이름으로, PC 는 문구 그대로", () => {
+  const line = "보관하지 못했어요. [한글 파일 받기]로 받아 주세요.";
+  assert.equal(nameReceiveButton(line, true, "이 휴대폰에 받기"), "보관하지 못했어요. [이 휴대폰에 받기]로 받아 주세요.");
+  assert.equal(nameReceiveButton(line, false, "이 휴대폰에 받기"), line);
+  assert.equal(nameReceiveButton("받기 링크를 복사했어요", true, "이 휴대폰에 받기"), "받기 링크를 복사했어요");
+});
+
+test("누른 결과 안내 자리: 휴대폰에서 아래 막대가 보이면 막대에 — [카카오톡 열기] 안내가 막대에 있으면 겹치지 않게, PC 는 그대로", () => {
+  const base = { phone: true, barShown: true, tapInBar: false, message: "받기 링크를 복사했어요" };
+  assert.equal(messageInBar(base), true);
+  assert.equal(messageInBar({ ...base, barShown: false }), false, "카드가 보이면 카드 아래에");
+  assert.equal(messageInBar({ ...base, tapInBar: true }), false);
+  assert.equal(messageInBar({ ...base, message: "" }), false);
+  assert.equal(messageInBar({ ...base, phone: false }), false, "PC 는 지금 그대로");
+});
+
+test("겹쳐 누름: 도는 동안의 두 번째 호출은 버리고, 첫 호출은 부른 그 자리(클릭 안)에서 시작한다", async () => {
+  const busy = { current: false };
+  const ran: number[] = [];
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const first = oneAtATime(busy, async () => {
+    ran.push(1);
+    await gate;
+  });
+  assert.deepEqual(ran, [1], "부르자마자 시작한다");
+  await oneAtATime(busy, async () => void ran.push(2));
+  assert.deepEqual(ran, [1]);
+  open();
+  await first;
+  await oneAtATime(busy, async () => void ran.push(3));
+  assert.deepEqual(ran, [1, 3]);
+  await assert.rejects(oneAtATime(busy, async () => Promise.reject(new Error("x"))));
+  assert.equal(busy.current, false, "실패해도 다음 누름을 막지 않는다");
 });

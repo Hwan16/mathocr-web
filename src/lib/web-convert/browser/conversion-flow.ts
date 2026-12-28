@@ -1,16 +1,17 @@
 // [변환]을 누른 뒤의 흐름(설계서 §2-2): 문제 사진 만들기 → start(선차감) → 문제별 변환 → 정산 →
 // 이 브라우저에서 한글 파일 조립 → 내 파일함에 첫 보관.
+// 휴대폰(deps.phone)은 더해서: 누르기 전에 파일함에 미리 보관 → 정답을 고치면 같은 줄의 파일만 갈아 끼움 → 한 번 눌러 카카오톡(12-28).
 // DOM 없음 — 자르기·서버·저장·창 닫기 감시를 밖에서 받는다(Node 시험 conversion-flow.test.ts).
 // 화면은 subscribe/getState 로 지켜본다.
 
-import type { Preview } from "../../file-box-types.ts";
-import { answerFields, answersKey, normalizeStored, STORED_TEXT_MAX, type AnswerEntry, type AnswerList } from "../answers.ts";
+import { REPLACE_MAX_BYTES, type Preview } from "../../file-box-types.ts";
+import { answerFields, answersKey, boxIsStale, normalizeStored, STORED_TEXT_MAX, type AnswerEntry, type AnswerList } from "../answers.ts";
 import { problemPreview, firstImageRef } from "../preview.ts";
 import type { BlockCode } from "../copy.ts";
 import type { WebProblem } from "../types.ts";
 import { assembleHwpx, hwpxFileName, toDocument, type AssembleItem } from "./assemble.ts";
 import { bytesToBase64 } from "./fingerprint.ts";
-import type { BoxResult, BoxSaveInput } from "./file-box-client.ts";
+import type { BoxResult, BoxSaveInput, ReplaceOutcome, ShareReply } from "./file-box-client.ts";
 import type { ProblemBody, StartBody } from "./convert-api.ts";
 import { HEARTBEAT_MS, type JobImages, type StoredJob } from "./job-store.ts";
 import type { PreparedProblem } from "./prepare-problems.ts";
@@ -75,10 +76,18 @@ export interface FlowState {
   answers: AnswerList;
   box: { status: BoxStatus; id: string | null; expiresAt: string | null };
   /**
-   * 내 파일함에 보관된 파일에 들어 있는 정답의 열쇠(answers.ts answersKey). 보관은 처음 [받기]·[카카오톡]을 누를 때 한 번뿐이라
-   * 그 뒤에 정답을 고치면 이 열쇠가 지금 정답과 달라진다 — 화면이 '보관본은 고치기 전 모습'이라고 알린다. 보관 전이면 null
+   * 내 파일함에 보관된 파일에 들어 있는 정답의 열쇠(answers.ts answersKey). 정답을 고치면 이 열쇠가 지금 정답과 달라진다 —
+   * PC 는 보관이 첫 [받기]·[카카오톡] 때 한 번뿐이라 화면이 '보관본은 고치기 전 모습'이라고 알리고, 휴대폰은 갈아 끼우면 다시 같아진다. 보관 전이면 null
    */
   boxAnswersKey: string | null;
+  /** 손가락이 주 입력인 기기(deps.phone 이 있다) — 아래 셋은 여기서만 쓴다 */
+  phone: boolean;
+  /** 같은 줄의 파일 갈아 끼우기. box(줄 번호·기한)는 건드리지 않는다. shared = 받기 링크가 켜져 더 바꾸지 않는다(그 줄에서는 되돌아가지 않는다) */
+  boxSync: "idle" | "syncing" | "failed" | "shared";
+  /** 받아 둔 받기 링크 — 줄 번호에 묶는다. active = 서버에 켜진 것을 확인 */
+  share: { boxId: string; url: string; expiresAt: string; active: boolean } | null;
+  /** 보낸 링크에 대해 알릴 것: not_open = 아직 안 열림 · auth = 로그인이 풀림 · gone = 그 파일이 없음 */
+  linkNotice: "not_open" | "auth" | "gone" | null;
   paid: boolean | null;
   freeRemaining: number | null;
   remainingCredits: number | null;
@@ -105,6 +114,15 @@ export interface FlowDeps {
   fileBox: {
     save(input: BoxSaveInput): Promise<BoxResult>;
     choose(enabled: boolean): Promise<boolean>;
+  };
+  /** 손가락이 주 입력인 기기에서만 넣는다(flow-deps.ts) — 없으면(PC) 결과를 열거나 정답을 고쳐도 파일함 요청이 없다 */
+  phone?: {
+    replace(fileId: string, bytes: Uint8Array): Promise<ReplaceOutcome>;
+    link(fileId: string, mode: "prepare" | "enable"): Promise<ShareReply>;
+    /** 화면으로 돌아올 때마다 부른다. 돌려주는 함수로 해제 */
+    whenVisible(fn: () => void): () => void;
+    /** 정답을 고친 뒤 이만큼 조용하면 갈아 끼운다(시험에서 줄인다) */
+    quietMs?: number;
   };
   /** 올려 둔 시험지(session-store) — 결과 화면에 오면 그 시험지의 브라우저 보관본(올린 파일·박스)을 지운다(§3) */
   session: {
@@ -135,11 +153,21 @@ export interface Flow {
   chooseBox(enabled: boolean): Promise<void>;
   retryBox(): Promise<void>;
   /**
-   * 첫 [한글 파일 받기]·[카카오톡 보내기]를 누를 때 부른다(12-26 사용자 결정 ⓐ) — 변환이 끝났다고 저절로 보관하지 않고, 이때 한 번 보관한다.
-   * 이미 보관했거나(saved)·저장 중이거나·꺼져 있거나(disabled)·답을 기다리는 중(ask)이면 아무것도 하지 않는다. 처음이거나(idle) 실패했으면(failed) 보관을 시도한다.
-   * 보관한 파일은 부른 순간의 정답이 들어 있는 파일이다. 보관 뒤 정답을 고쳐도 다시 올리지 않는다.
+   * [한글 파일 받기]·[카카오톡 보내기]를 누를 때 부른다. PC 는 변환이 끝났다고 저절로 보관하지 않고(12-26 사용자 결정 ⓐ) 이때 한 번 보관한다 —
+   * 이미 보관했거나(saved)·꺼져 있거나(disabled)·답을 기다리는 중(ask)이면 아무것도 하지 않고, 처음이거나(idle) 실패했으면(failed) 보관한다.
+   * 보관 뒤 정답을 고쳐도 다시 올리지 않는다.
+   * 휴대폰은 더해서: 도는 일을 기다린 뒤, 파일함 파일이 낡았고 아직 공유 전이면 부른 순간의 정답으로 한 번 더 갈아 끼운다.
    */
   ensureBox(): Promise<void>;
+  /**
+   * 휴대폰: 누른 그 클릭 안에서 보낸다. 받아 둔 주소와 파일함 파일이 준비돼 있으면 prepare 에 주소를 주고,
+   * 돌려받은 함수를 같은 순간에 부른다(그 앞에서 링크 켜기 요청이 나간다). 준비가 안 됐거나 prepare 가 null 이면 null — 켜기도 하지 않는다.
+   */
+  linkInClick<T>(prepare: (link: { url: string; expiresAt: string }) => (() => T) | null): { value: T; url: string } | null;
+  /** 휴대폰: 기다린 뒤 보낼 때 — 링크를 켜고 그 답을 돌려준다 */
+  enableLink(): Promise<ShareReply>;
+  /** 휴대폰: 켜진 그 주소가 실제로 전해졌다(카카오톡이 열렸거나 복사됨) — '아직 열리지 않아요' 안내를 거둔다 */
+  linkDelivered(url: string): void;
   /**
    * 지금 정답이 들어간 한글 파일 — 정답이 바뀌어 파일이 낡았으면 그 자리에서(동기) 다시 만든다. 받기 버튼의 클릭 안에서 불러
    * 파일 저장을 클릭과 같은 순간에 시작할 수 있게 한다(iOS 사파리는 클릭이 끝난 뒤의 저장을 막는다).
@@ -199,6 +227,8 @@ interface Internal {
   boxPendingKey: string | null;
   /** 서버가 /me 로 알려 준 파일함 설정 — 처음 받기 전에도 '보관 안 함'·'보관할까요?'를 알 수 있게(서버 값 그대로, 없으면 null) */
   boxHint: FileBoxHint;
+  /** 받기 주소를 밖으로 내보낸 줄(휴대폰) — 기록(fileBox.sent)과 같이 간다 */
+  sentBoxId: string | null;
 }
 
 /** /me 의 file_box — 파일함을 쓰는지(enabled), 아직 보관 여부를 고르지 않았는지(needsChoice). 모르면 null */
@@ -237,6 +267,10 @@ const emptyState = (fileName: string): FlowState => ({
   answers: [],
   box: { status: "idle", id: null, expiresAt: null },
   boxAnswersKey: null,
+  phone: false,
+  boxSync: "idle",
+  share: null,
+  linkNotice: null,
   paid: null,
   freeRemaining: null,
   remainingCredits: null,
@@ -260,9 +294,23 @@ export const toAssembleItems = (items: readonly FlowItem[], images: readonly Job
 /** 정답이 하나도 없는 목록의 열쇠 — 정답 기능 전에 보관된 파일(보관 기록에 열쇠 없음)이 가진 정답 */
 const NO_ANSWERS_KEY = (count: number) => answersKey(Array.from({ length: count }, () => null));
 
+/**
+ * 휴대폰에서 [카카오톡으로 보내기]를 눌러 기다렸는데도 파일함 파일이 누른 순간의 정답이 아닌가 — 그러면 보내지 않는다.
+ * 누른 뒤에 고친 것은 따지지 않는다. 이미 공유한 줄(shared)·바꿀 수 없는 크기(4MB 초과)는 지금처럼 보관본을 보내고 안내한다.
+ */
+export function blockedByStaleBox(s: FlowState, pressKey: string): boolean {
+  return s.phone && s.boxSync !== "shared" && boxIsStale(s) && s.boxAnswersKey !== pressKey && (s.file.bytes?.byteLength ?? 0) <= REPLACE_MAX_BYTES;
+}
+
+/** 휴대폰: 정답을 고친 뒤 조용해지면 갈아 끼우기까지 · '바꾸는 중'이라는 답 뒤 · 링크 켜기를 다시 하기까지(최대 3번) */
+const SYNC_QUIET_MS = 1500;
+const BUSY_RETRY_MS = 2000;
+const LINK_RETRY_MS = [700, 2000, 5000];
+
 function createFlow(fileName: string, deps: FlowDeps) {
-  const store = createStore(emptyState(fileName));
-  const internal: Internal = { jobId: "", sessionId: null, accountId: null, createdAt: 0, conversionId: null, boxPending: null, boxPendingKey: null, boxHint: null };
+  const phone = deps.phone;
+  const store = createStore({ ...emptyState(fileName), phone: !!phone });
+  const internal: Internal = { jobId: "", sessionId: null, accountId: null, createdAt: 0, conversionId: null, boxPending: null, boxPendingKey: null, boxHint: null, sentBoxId: null };
   const abort = new AbortController();
   let disposed = false;
   let forgotten = false;
@@ -283,12 +331,33 @@ function createFlow(fileName: string, deps: FlowDeps) {
   let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
   const SAVE_ANSWERS_MS = 400;
   const REBUILD_MS = 600;
+  // ── 휴대폰만 ──
+  let syncTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 지금 도는 갈아 끼우기(하나만) */
+  let syncJob: Promise<void> | null = null;
+  let prepareJob: Promise<void> | null = null;
+  /** 지금 도는 링크 켜기 — 그 끝을 보기 전에는 갈아 끼우지 않는다 */
+  let linkJob: Promise<void> | null = null;
+  /** 켜기를 새로 시작할 때마다 늘린다 — 앞선 켜기의 다시 하기·늦은 답은 버린다 */
+  let linkSeq = 0;
+  let stopWatching: (() => void) | null = null;
+
+  const cancelSync = () => {
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = null;
+  };
+
+  const unwatch = () => {
+    stopWatching?.();
+    stopWatching = null;
+  };
 
   const clearTimers = () => {
     if (answerTimer) clearTimeout(answerTimer);
     if (rebuildTimer) clearTimeout(rebuildTimer);
     answerTimer = null;
     rebuildTimer = null;
+    cancelSync();
   };
 
   const release = () => {
@@ -322,7 +391,12 @@ function createFlow(fileName: string, deps: FlowDeps) {
       settlement: s.settlement,
       fileBox:
         s.box.status === "saved" && s.box.id
-          ? { id: s.box.id, expiresAt: s.box.expiresAt ?? "", ...(s.boxAnswersKey !== null ? { answersKey: s.boxAnswersKey } : {}) }
+          ? {
+              id: s.box.id,
+              expiresAt: s.box.expiresAt ?? "",
+              ...(s.boxAnswersKey !== null ? { answersKey: s.boxAnswersKey } : {}),
+              ...(internal.sentBoxId === s.box.id ? { sent: true } : {}),
+            }
           : null,
       ...(withBox ? { boxPending: internal.boxPending, boxPendingKey: internal.boxPendingKey } : {}),
       // 결과 화면에서 넣은 정답(§4) — 새로고침·'지난 변환 결과'에서 되살린다. 로그아웃·다른 계정이면 이 기록과 함께 지워진다(keeps)
@@ -384,8 +458,15 @@ function createFlow(fileName: string, deps: FlowDeps) {
   }
 
   /** 정답 열쇠(answersKey)는 보관된 파일이 가진 정답을 뜻한다 — 보관 상태가 saved 가 아니면 null */
-  const setBox = (status: BoxStatus, id: string | null = null, expiresAt: string | null = null, answersKey: string | null = null) =>
-    store.set({ box: { status, id, expiresAt }, boxAnswersKey: status === "saved" ? answersKey : null });
+  const setBox = (status: BoxStatus, id: string | null = null, expiresAt: string | null = null, answersKey: string | null = null) => {
+    // 받아 둔 주소·공유 여부는 줄에 딸린 것이다 — 줄이 달라지면 버린다
+    const sameRow = status === "saved" && id !== null && store.get().box.id === id;
+    store.set({
+      box: { status, id, expiresAt },
+      boxAnswersKey: status === "saved" ? answersKey : null,
+      ...(sameRow ? {} : { boxSync: "idle" as const, share: null, linkNotice: null }),
+    });
+  };
 
   /**
    * 서버가 알려 준 파일함 설정을 결과 화면에 미리 보인다 — 처음 받기를 누르기 전에도 '보관 안 함'이면 카카오톡 버튼이 없고,
@@ -432,6 +513,215 @@ function createFlow(fileName: string, deps: FlowDeps) {
     if (!changed) return;
     store.set({ answers: next });
     scheduleAnswerWork();
+    scheduleSync();
+  }
+
+  // ───────────── 휴대폰: 미리 보관 · 같은 줄 갈아 끼우기 · 받기 링크(12-28 단위 B). PC 는 deps.phone 이 없어 전부 그냥 돌아온다 ─────────────
+
+  /** 'shared' 는 그 줄에서 되돌아가지 않는다 */
+  const setSync = (next: "idle" | "syncing" | "failed") => {
+    if (store.get().boxSync !== "shared") store.set({ boxSync: next });
+  };
+  const markShared = () => {
+    cancelSync();
+    store.set({ boxSync: "shared" });
+  };
+  /**
+   * 주소를 밖으로 내보낸 줄 — 켜기를 확인하지 못했어도(실패·로그인 풀림·창 닫힘) 그 파일은 다시 바꾸지 않는다.
+   * 받은 사람이 나중에 열었을 때 다른 파일(정답본)이 되어 있으면 안 된다. 다시 열어도 알 수 있게 기록에도 남긴다.
+   */
+  const markSent = (boxId: string) => {
+    markShared();
+    if (internal.sentBoxId === boxId) return;
+    internal.sentBoxId = boxId;
+    void persist(true);
+  };
+  function linkDelivered(url: string) {
+    const { linkNotice, share } = store.get();
+    if (linkNotice === "not_open" && share?.active && share.url === url) store.set({ linkNotice: null });
+  }
+  const needsSync = () => {
+    const s = store.get();
+    return s.box.status === "saved" && !!s.box.id && s.boxSync !== "shared" && boxIsStale(s);
+  };
+
+  /** 정답이 바뀌었다 — 조용해지면 갈아 끼운다. 되돌려서 낡지 않게 됐으면 실패 표시를 거둔다 */
+  function scheduleSync() {
+    cancelSync();
+    if (!phone || disposed) return;
+    if (!needsSync()) {
+      if (store.get().boxSync === "failed" && !boxIsStale(store.get())) setSync("idle");
+      return;
+    }
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      void syncBox();
+    }, phone.quietMs ?? SYNC_QUIET_MS);
+    unrefTimer(syncTimer);
+  }
+
+  async function replaceOnce(): Promise<void> {
+    // 링크를 켜는 중이면 그 결과를 먼저 본다 — 켜졌으면 바꾸지 않는다
+    while (linkJob) await linkJob;
+    if (!phone || forgotten || disposed || !needsSync()) return;
+    const { bytes, status } = ensureFile();
+    const id = store.get().box.id!;
+    const key = fileKey;
+    if (status !== "ready" || !bytes || bytes.byteLength > REPLACE_MAX_BYTES) return setSync("failed");
+    setSync("syncing");
+    // box 는 saved 그대로 둔다 — saving·failed 로 바꾸면 줄 번호를 잃어 두 번째 줄이 생긴다
+    const send = () =>
+      deps.exclusive(`wc-box:${internal.jobId}`, async (): Promise<ReplaceOutcome> => {
+        // 다른 탭이 이 줄의 주소를 이미 내보냈을 수 있다(기록) — 그러면 켜진 줄과 같이 다룬다
+        const stored = await deps.store.read(internal.jobId).catch(() => null);
+        if (stored?.fileBox?.id === id && stored.fileBox.sent) {
+          internal.sentBoxId = id;
+          return "shared";
+        }
+        return phone.replace(id, bytes);
+      });
+    let result = await send();
+    if (result === "busy" && !forgotten) {
+      await deps.sleep(BUSY_RETRY_MS);
+      if (!forgotten) result = await send();
+    }
+    if (forgotten || store.get().box.id !== id) return;
+    if (result === "shared") return markShared();
+    if (result !== "replaced") return setSync("failed");
+    store.set({ boxAnswersKey: key });
+    setSync("idle");
+    await persist(true, true);
+  }
+
+  /** 낡은 보관 파일을 지금 정답의 파일로 바꾼다. 도는 것이 있으면 그 끝을 같이 기다린다 */
+  function syncBox(): Promise<void> {
+    if (syncJob) return syncJob;
+    if (!phone || disposed || !needsSync()) return Promise.resolve();
+    const job: Promise<void> = replaceOnce()
+      .catch((err) => {
+        console.warn("[web-convert] 파일함 파일 바꾸기 실패", err);
+        setSync("failed");
+      })
+      .finally(() => {
+        if (syncJob === job) syncJob = null;
+        // 바꾸는 사이에 정답이 또 바뀌었으면 다시 예약한다(실패한 때는 다음 입력·다음 누름에서)
+        if (store.get().boxSync === "idle") scheduleSync();
+      });
+    syncJob = job;
+    return job;
+  }
+
+  /** 보관된 줄의 받기 주소를 미리 받아 둔다(저장·켜기 없음) */
+  function prepareLink(): Promise<void> {
+    const s = store.get();
+    const id = s.box.id;
+    if (!phone || disposed || s.box.status !== "saved" || !id || s.share?.boxId === id) return Promise.resolve();
+    if (prepareJob) return prepareJob;
+    const job: Promise<void> = phone
+      .link(id, "prepare")
+      .then((reply) => {
+        const now = store.get();
+        if (reply.kind !== "ok" || forgotten || now.box.id !== id || now.share?.boxId === id) return;
+        store.set({ share: { boxId: id, url: reply.url, expiresAt: reply.expiresAt, active: reply.active } });
+        if (reply.active) markShared();
+        // 내보냈는데 켜진 것을 확인하지 못한 줄 — 이미 누른 것이라 새로 퍼뜨리는 것이 아니다. 지금 켠다
+        else if (internal.sentBoxId === id && !linkJob && !disposed) activate(id, reply.url);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (prepareJob === job) prepareJob = null;
+      });
+    prepareJob = job;
+    return job;
+  }
+
+  /** 보관이 끝났거나 이미 보관된 결과를 열었다 */
+  function afterSaved() {
+    if (!phone || store.get().box.status !== "saved") return;
+    void prepareLink();
+    scheduleSync();
+  }
+
+  /** [받기]·[카카오톡]을 눌렀다 — 도는 갈아 끼우기를 기다리고, 아직 낡았으면 지금 정답으로 한 번 더(예약은 거둔다) */
+  async function settleSync(): Promise<void> {
+    if (!phone || disposed) return;
+    cancelSync();
+    if (syncJob) await syncJob;
+    cancelSync();
+    await syncBox();
+    void prepareLink();
+  }
+
+  /** 켜기의 답을 상태에 적는다. sentUrl = 이미 보낸 주소(아직 안 보냈으면 null) */
+  function adoptLink(boxId: string, reply: ShareReply, sentUrl: string | null) {
+    // '보낸 주소가 아직 안 열려요'는 켜기만으로는 거두지 않는다 — 켜진 주소가 실제로 전해져야 한다(linkDelivered)
+    const pending = store.get().linkNotice === "not_open" ? "not_open" : null;
+    if (reply.kind === "ok") {
+      store.set({
+        share: { boxId, url: reply.url, expiresAt: reply.expiresAt, active: true },
+        linkNotice: sentUrl === null ? pending : sentUrl !== reply.url ? "not_open" : null,
+      });
+      markShared();
+    } else if (reply.kind === "auth" || reply.kind === "gone") {
+      store.set({ share: null, linkNotice: reply.kind });
+    } else if (!pending) {
+      // 이번 시도가 일시 실패 — 앞선 '로그인 풀림·파일 없음' 안내를 거둔다(화면은 지금 실패 하나만 말한다)
+      store.set({ linkNotice: null });
+    }
+  }
+
+  const askEnable = (boxId: string): Promise<ShareReply> => phone!.link(boxId, "enable").catch((): ShareReply => ({ kind: "retry" }));
+
+  /** 링크 켜기를 '지금 도는 켜기'로 올린다 — 갈아 끼우기가 이 끝을 기다린다 */
+  const trackLink = (work: Promise<unknown>): Promise<void> => {
+    const job: Promise<void> = work
+      .then(() => {})
+      .finally(() => {
+        if (linkJob === job) linkJob = null;
+      });
+    linkJob = job;
+    return job;
+  };
+
+  /**
+   * 보낸 링크를 켜고 확인한다. 첫 요청은 누른 그 클릭 안에서 바로 나간다(await 앞).
+   * 네트워크·5xx·429 는 3번까지 다시 하고, 그래도면 알린 뒤 화면으로 돌아올 때 한 번 더. 401·404·410 은 다시 하지 않는다.
+   */
+  function activate(boxId: string, sentUrl: string) {
+    const seq = ++linkSeq;
+    unwatch();
+    let exhausted = false;
+    const live = () => seq === linkSeq && !forgotten && store.get().box.id === boxId;
+    const apply = (reply: ShareReply) => {
+      if (reply.kind === "retry") return store.set({ linkNotice: "not_open" });
+      unwatch();
+      adoptLink(boxId, reply, sentUrl);
+    };
+    const first = askEnable(boxId);
+    stopWatching = phone!.whenVisible(() => {
+      if (!exhausted || !live()) return;
+      exhausted = false;
+      unwatch();
+      void trackLink(
+        askEnable(boxId).then((reply) => {
+          if (live()) apply(reply);
+        }),
+      );
+    });
+    void trackLink(
+      (async () => {
+        let reply = await first;
+        for (const pause of LINK_RETRY_MS) {
+          if (reply.kind !== "retry" || !live()) break;
+          await deps.sleep(pause);
+          if (!live()) break;
+          reply = await askEnable(boxId);
+        }
+        if (!live()) return;
+        apply(reply);
+        exhausted = reply.kind === "retry";
+      })(),
+    );
   }
 
   /**
@@ -465,6 +755,11 @@ function createFlow(fileName: string, deps: FlowDeps) {
     if (stored?.fileBox) {
       // 다른 탭이 이미 보관했다 — 그 파일이 가진 정답은 그 기록의 열쇠(정답 기능 전에 보관한 파일이면 '정답 없음')
       setBox("saved", stored.fileBox.id, stored.fileBox.expiresAt, stored.fileBox.answersKey ?? NO_ANSWERS_KEY(s.items.length));
+      // 그 탭이 주소를 이미 내보냈으면 여기서도 그 파일은 바꾸지 않는다
+      if (stored.fileBox.sent) {
+        internal.sentBoxId = stored.fileBox.id;
+        markShared();
+      }
       return;
     }
     // 쥐고 있던 줄은 보관소(다른 탭이 적었을 수 있다)가 앞선다. 그 줄의 열쇠를 모르면(옛 기록) '정답 없음' — 보관본이 낡았다고 보는 쪽이 안전하다
@@ -511,7 +806,28 @@ function createFlow(fileName: string, deps: FlowDeps) {
     boxWanted = true;
     // 보관 여부 답을 보내는 중이면 그 답이 끝났을 때(chooseBox) 올린다
     if (before.box.status === "choosing") return;
-    // 정답을 넣은 뒤 처음 보관하는 것이면 지금 정답이 들어간 파일로 올린다(보관 뒤 고친 정답은 다시 올리지 않는다)
+    await runSave();
+  }
+
+  /**
+   * 휴대폰: 파일이 준비되고 정산이 확인되면 누르기 전에 파일함에 보관해 둔다 — 그래야 첫 [카카오톡으로 보내기]가 한 번에 열린다.
+   * 파일함을 쓰기로 한 것을 확인한 회원만(꺼 둠·안 고름·모름은 요청 0건). 갈아 끼울 수 없는 크기(4MB 초과)는 지금처럼 누를 때 보관한다.
+   */
+  async function autoSave(): Promise<void> {
+    if (!phone || disposed || !keeps()) return;
+    const hint = internal.boxHint;
+    const s = store.get();
+    if (!hint?.enabled || hint.needsChoice || s.step !== "done" || s.box.status !== "idle") return;
+    if (!s.settlement || s.settlement.status === "cancelling") return;
+    const file = ensureFile();
+    if (file.status !== "ready" || !file.bytes || file.bytes.byteLength > REPLACE_MAX_BYTES) return;
+    await runSave();
+  }
+
+  /** 지금 정답의 파일을 파일함에 한 번 올린다 */
+  async function runSave(): Promise<void> {
+    if (boxJob) return boxJob;
+    // 정답을 넣은 뒤 처음 보관하는 것이면 지금 정답이 들어간 파일로 올린다
     const { bytes, status } = ensureFile();
     if (status !== "ready" || !bytes) return;
     const s = store.get();
@@ -527,6 +843,7 @@ function createFlow(fileName: string, deps: FlowDeps) {
     } finally {
       boxJob = null;
       finish();
+      afterSaved();
     }
   }
 
@@ -560,9 +877,12 @@ function createFlow(fileName: string, deps: FlowDeps) {
           setBox("disabled");
           return;
         }
-        // '보관하기'는 계정의 선택일 뿐이다 — 아직 받기·카카오톡을 누른 적이 없으면 첫 누름에서 올리고(정답을 넣을 시간), 이미 눌렀으면(답이 가는 중에 누른 것도) 지금 올린다
+        // '보관하기'는 계정의 선택일 뿐이다 — PC 는 아직 받기·카카오톡을 누른 적이 없으면 첫 누름에서 올리고(정답을 넣을 시간), 이미 눌렀으면(답이 가는 중에 누른 것도) 지금 올린다.
+        // 휴대폰은 누른 적이 없어도 지금 미리 보관한다
         setBox("idle");
+        internal.boxHint = { enabled: true, needsChoice: false };
         if (boxWanted) await saveBox();
+        else await autoSave();
       })().finally(() => {
         if (chooseJob === job) chooseJob = null;
       });
@@ -575,11 +895,56 @@ function createFlow(fileName: string, deps: FlowDeps) {
       // 답을 기다리는 중(ask)·보내는 중(choosing)에는 올리지 않지만, 받기를 눌렀다는 것은 기억한다 — 답이 끝나는 즉시 올리도록
       if (status === "ask" || status === "choosing") boxWanted = true;
       // 답을 보내는 중이면 그 답과 이어지는 첫 보관이 끝나기를 기다린다(앱 안 브라우저의 [받기]·카카오톡이 끝난 뒤 상태를 보게)
-      if (status === "choosing") return void (await chooseJob);
+      if (status === "choosing") await chooseJob;
       // 올리는 중이면 그 보관의 끝을 기다린다 — 기다리지 않고 돌아가면 [카카오톡]이 '보관 못 함'으로 잘못 떨어진다
-      if (status === "saving") return void (await boxJob);
+      else if (status === "saving") await boxJob;
       // 보관됨·거절됨·꺼짐·답을 기다리는 중에는 하지 않는다. 처음(idle)이거나 지난번 실패(failed)면 시도한다
-      if (status === "idle" || status === "failed") await saveBox();
+      else if (status === "idle" || status === "failed") await saveBox();
+      await settleSync();
+    },
+    linkInClick(prepare) {
+      const s = store.get();
+      const link = s.share;
+      if (!phone || disposed || s.box.status !== "saved" || !link || link.boxId !== s.box.id) return null;
+      // 바꾸는 중이거나 곧 바꿀 파일은 지금 보내지 않는다. 이미 공유한 줄은 파일이 정해져 있다
+      if (syncTimer || syncJob || s.file.status !== "ready") return null;
+      if (s.boxSync !== "shared" && boxIsStale(s)) return null;
+      const action = prepare({ url: link.url, expiresAt: link.expiresAt });
+      if (!action) return null;
+      // 켜기 요청 → 보내기 순서로, 둘 다 이 클릭 안에서(await 없이)
+      if (!link.active) activate(link.boxId, link.url);
+      let value: ReturnType<typeof action>;
+      try {
+        value = action();
+      } finally {
+        // 누른 순간부터 주소가 밖에 있는 것으로 본다(보내기·복사가 실패해도 안전한 쪽)
+        markSent(link.boxId);
+      }
+      // 전해진 것이 확인되면 앞선 '아직 열리지 않아요'를 거둔다(복사는 끝난 뒤에)
+      const answered: unknown = value;
+      if (answered === true) linkDelivered(link.url);
+      else if (answered instanceof Promise) {
+        void answered.then(
+          (done) => done === true && linkDelivered(link.url),
+          () => {},
+        );
+      }
+      return { value, url: link.url };
+    },
+    linkDelivered,
+    async enableLink() {
+      const s = store.get();
+      const id = s.box.id;
+      if (!phone || forgotten || s.box.status !== "saved" || !id) return { kind: "retry" };
+      linkSeq += 1;
+      unwatch();
+      const pending = askEnable(id);
+      await trackLink(
+        pending.then((reply) => {
+          if (!forgotten && store.get().box.id === id) adoptLink(id, reply, null);
+        }),
+      );
+      return pending;
     },
     ensureFile,
     setAnswer: (idx, entry) => applyAnswers([{ idx, entry }]),
@@ -596,6 +961,7 @@ function createFlow(fileName: string, deps: FlowDeps) {
     dispose() {
       disposed = true;
       clearTimers();
+      unwatch();
       abort.abort();
       release();
     },
@@ -603,6 +969,8 @@ function createFlow(fileName: string, deps: FlowDeps) {
       forgotten = true;
       if (store.get().step === "converting") runner?.cancel();
       flow.dispose();
+      // 받아 둔 주소는 앞 계정의 파일 주소다
+      store.set({ share: null, linkNotice: null });
     },
     idle: () => current,
   };
@@ -617,6 +985,8 @@ function createFlow(fileName: string, deps: FlowDeps) {
     create,
     makeFile,
     saveBox,
+    autoSave,
+    afterSaved,
     applyBoxHint,
     release,
     isDisposed: () => disposed,
@@ -698,8 +1068,10 @@ async function finishRun(core: Core, startedAt: number, maxAttempts: number): Pr
       console.warn("[web-convert] 끝난 시험지 보관본 지우기 실패", err);
     }
   }
-  // 파일함 보관은 여기서 하지 않는다(12-26 사용자 결정 ⓐ) — 정답을 넣을 시간을 주고, 처음 [한글 파일 받기]·[카카오톡 보내기]를 누를 때
+  // PC 는 파일함 보관을 여기서 하지 않는다(12-26 사용자 결정 ⓐ) — 정답을 넣을 시간을 주고, 처음 [한글 파일 받기]·[카카오톡 보내기]를 누를 때
   // 한 번 보관한다(flow.ensureBox). 로그인이 풀린 채라면 그때 서버가 거절해 '보관 못 함'으로 보이고 [다시 시도]가 있다.
+  // 휴대폰은 지금 미리 보관한다(12-28) — 정답은 고친 뒤 같은 줄의 파일을 갈아 끼우므로 늦지 않다.
+  await core.autoSave();
 }
 
 /** 새 변환. 클릭에서 바로 부른다. */
@@ -836,6 +1208,7 @@ export function openPastFlow(job: StoredJob, images: readonly JobImages[], deps:
   internal.conversionId = job.conversionId;
   internal.boxPending = job.boxPending ?? null;
   internal.boxPendingKey = job.boxPendingKey ?? null;
+  internal.sentBoxId = job.fileBox?.sent ? job.fileBox.id : null;
 
   const items: FlowItem[] = job.items.map((item, idx) =>
     item.state === "ok" && item.problem
@@ -856,6 +1229,8 @@ export function openPastFlow(job: StoredJob, images: readonly JobImages[], deps:
       : { status: "idle", id: null, expiresAt: null },
     // 보관된 파일이 가진 정답 — 열쇠가 없는 옛 기록은 정답이 없던 때의 파일이다
     boxAnswersKey: job.fileBox ? (job.fileBox.answersKey ?? NO_ANSWERS_KEY(items.length)) : null,
+    // 주소를 내보낸 줄은 열자마자 켜진 줄과 같다(켜기는 주소를 받아 본 뒤에 — prepareLink)
+    boxSync: internal.sentBoxId ? "shared" : "idle",
   });
   core.makeFile();
   core.applyBoxHint();
@@ -876,8 +1251,11 @@ export function openPastFlow(job: StoredJob, images: readonly JobImages[], deps:
         }
       }
       if (core.isDisposed()) return;
-      // 지난 결과를 열었다고 저절로 보관하지 않는다 — 처음 [한글 파일 받기]·[카카오톡 보내기]를 누를 때 한 번(이미 보관한 결과는 그대로)
+      // PC 는 지난 결과를 열었다고 저절로 보관하지 않는다 — 처음 [한글 파일 받기]·[카카오톡 보내기]를 누를 때 한 번(이미 보관한 결과는 그대로)
       await core.persist(true);
+      // 휴대폰: 보관해 둔 결과면 주소를 받아 두고(낡았으면 갈아 끼움), 아니면 지금 미리 보관한다
+      if (store.get().box.status === "saved") core.afterSaved();
+      else await core.autoSave();
     })(),
   );
 

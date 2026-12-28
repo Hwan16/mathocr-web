@@ -57,6 +57,7 @@ import {
   isOtherTabConverting,
   isStartBlocked,
   findPast,
+  boxWorkState,
   isBoxBusy,
   isForeignHandoff,
   keptResultIsSafe,
@@ -188,7 +189,7 @@ const noop = () => {};
 /**
  * 홈에서 파일이 왔는데 메모리에 남은 내 변환이 이미 끝나 있으면(받은 결과 화면) 그 변환 화면을 닫는다(§4-1) — 닫아야 부팅 판단이 만료 정리·꺼짐 판정·
  * 지난 결과·이어서 하기를 빠짐없이 탄다(메모리의 변환을 다시 보여 주는 길은 그 넷을 건너뛴다). 사용자가 고친 정답은 닫기 전에 적어 둔다.
- *   · 파일함 보관이 도는 중(saving·choosing)이면 최대 10초 기다린다 — 끊지 않고, 보관이 안 돈 idle·failed 에서 새로 시작시키지도 않는다.
+ *   · 파일함 보관이 도는 중(saving·choosing, 휴대폰의 파일 갈아 끼우기 syncing)이면 최대 10초 기다린다 — 끊지 않고, 보관이 안 돈 idle·failed 에서 새로 시작시키지도 않는다.
  *   · 10초가 지나도 도는 중이면 닫지 않는다(false) — 호출하는 쪽이 '아직 도는 중'으로 보고 그 화면을 그대로 보여 준다.
  *   · 닫아도 잃는 것이 없을 때만 닫는다(§4-2b) — 파일함에도 보관함에도 없이 이 화면 메모리에만 있는 결과는 남긴다(boot-plan.ts keptResultIsSafe).
  * 닫았으면 true. 기다리는 사이 로그아웃·계정 바뀜이 지나갔거나 화면을 떠났거나 변환이 바뀌었으면 건드리지 않는다(false).
@@ -196,7 +197,7 @@ const noop = () => {};
 async function closeFinishedKept(stillValid: () => boolean, storageTrusted: () => boolean): Promise<boolean> {
   const target = kept;
   if (!target) return false;
-  const settled = await waitForBoxToSettle(() => target.flow.getState().box.status, {
+  const settled = await waitForBoxToSettle(() => boxWorkState(target.flow.getState()), {
     sleep: (ms) => new Promise<void>((resolve) => window.setTimeout(resolve, ms)),
     now: () => Date.now(),
   });
@@ -1840,7 +1841,7 @@ export default function ConvertApp() {
         );
         if (epoch !== guard.epoch() || unmountedRef.current) return;
         // 파일함 보관이 도는 것이 아닌데 닫지 않았으면 결과가 이 화면에만 있는 것이다 — 안내 문구가 다르다
-        screenOnly = !closed && !!kept && !isBoxBusy(kept.flow.getState().box.status);
+        screenOnly = !closed && !!kept && !isBoxBusy(boxWorkState(kept.flow.getState()));
       }
       // 무엇을 보여 줄지는 boot-plan.ts 가 정하고(Node 시험으로 잠겨 있다), 여기서는 그대로 따른다.
       const plan = await planBoot(

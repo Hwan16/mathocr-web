@@ -3,7 +3,7 @@
 // 보관: 결과 한글 파일만, 변환일(한국 날짜) + 30일째 23:59:59(KST)까지. 만료되면 cron이
 // 파일·미리보기 그림을 지우고, 만료 30일 뒤에는 목록 줄(행)도 지운다.
 // 미리보기: 변환 때 이미 인식한 첫 문제만(앱이 만든 블록 목록 + 그림이 있으면 작은 PNG).
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import type { Preview, PreviewBlock } from "./file-box-types";
 
 export type { Preview, PreviewBlock };
@@ -56,6 +56,36 @@ export async function removeInChunks(
   return null;
 }
 
+// ── 갈아 끼운 흔적이 있는 줄 ──
+// 파일을 갈아 끼우는 통로(PUT /api/files/[id]/content)를 거친 줄의 폴더에는 정해진 두 경로 말고도 파일이 있을 수 있다
+// (옛 파일 지우기 실패·올리다 끊긴 조각·첫 보관의 업로드 주소로 다시 올라온 file.hwp). 지울 때 폴더째 지운다.
+
+/** 흔적 칸 — 지우는 곳은 replaced_at · pending_nonce · pending_upload_at 을 함께 읽는다 */
+export interface ReplaceTrace {
+  replaced_at?: string | null;
+  pending_nonce?: string | null;
+  pending_upload_at?: string | null;
+}
+export const hasReplaceTrace = (row: ReplaceTrace): boolean => !!(row.replaced_at || row.pending_nonce || row.pending_upload_at);
+
+type FolderStorage = {
+  list(prefix: string, options: { limit: number }): Promise<{ data: { name: string }[] | null; error: { message: string } | null }>;
+  remove(paths: string[]): Promise<{ error: { message: string } | null }>;
+};
+
+/** 폴더 안의 파일을 모두 지운다(한 번에 1,000개씩 — 기본 100개에서 잘리지 않게). 실패하면 오류 글, 다 지웠으면 null */
+export async function emptyFolder(storage: FolderStorage, folder: string): Promise<string | null> {
+  for (let round = 0; round < 10; round++) {
+    const { data, error } = await storage.list(folder, { limit: 1000 });
+    if (error) return error.message;
+    if (!data?.length) return null;
+    const failed = await removeInChunks(storage, data.map((object) => `${folder}/${object.name}`));
+    if (failed) return failed;
+    if (data.length < 1000) return null;
+  }
+  return "folder not emptied";
+}
+
 /** 서명 URL 에 받을 이름을 안전하게 붙인다(SDK 의 download 옵션은 이름을 인코딩하지 않아 &·# 에서 잘린다). */
 export function withDownloadName(signedUrl: string, fileName: string): string {
   const u = new URL(signedUrl);
@@ -69,8 +99,17 @@ export function isMissingTableError(err: { code?: string; message?: string } | n
   return err.code === "42P01" || err.code === "PGRST205" || /stored_files/.test(err.message ?? "") && /exist|find/i.test(err.message ?? "");
 }
 
-export function filePath(userId: string, fileId: string): string {
-  return `${userId}/${fileId}/file.hwp`;
+/** 첫 보관이 올리는 객체 이름(= stored_files.object_name 기본값) */
+export const FIRST_OBJECT_NAME = "file.hwp";
+// 0031 의 stored_files_object_name_check 와 같은 모양 — 이 밖의 이름으로는 저장소 경로를 만들지 않는다
+const OBJECT_NAME = /^(file|pending-[0-9a-f]{32})\.hwp$/;
+export const isObjectName = (name: unknown): name is string => typeof name === "string" && OBJECT_NAME.test(name);
+/** 갈아 끼우려고 새로 올리는 파일의 이름(nonce = 32자리 16진수) */
+export const pendingObjectName = (nonce: string) => `pending-${nonce}.hwp`;
+
+export function filePath(userId: string, fileId: string, objectName: string = FIRST_OBJECT_NAME): string {
+  if (!isObjectName(objectName)) throw new Error("bad file box object name");
+  return `${userId}/${fileId}/${objectName}`;
 }
 
 export function previewImagePath(userId: string, fileId: string): string {
@@ -80,6 +119,14 @@ export function previewImagePath(userId: string, fileId: string): string {
 /** 카톡 '받기 링크' 토큰 — 192비트 무작위, 주소에 바로 쓸 수 있는 문자만. */
 export function newShareToken(): string {
   return randomBytes(24).toString("base64url");
+}
+
+/**
+ * 줄 번호에서 정해지는 받기 링크 토큰 — 저장하지 않고도 주소를 미리 알 수 있게(웹이 누르는 순간 바로 보낼 수 있게).
+ * 비밀은 서버에만 있어 줄 번호를 알아도 토큰은 만들 수 없다. 저장(=켜기)하기 전까지 이 주소는 아무것도 열지 않는다.
+ */
+export function shareTokenFor(fileId: string, secret: string): string {
+  return createHmac("sha256", secret).update(`file-share:v1:${fileId}`).digest().subarray(0, 24).toString("base64url");
 }
 
 export function isShareToken(raw: string): boolean {
@@ -135,11 +182,16 @@ export function sanitizeFileName(raw: unknown): string | null {
 /** 웹 변환 화면이 파일함에 보관할 때 app_version 에 넣는 값(앱은 앱 버전을 넣는다) */
 export const WEB_APP_VERSION = "web";
 /** 표준 UUID 모양(8-4-4-4-12 16진수) — 36자 하이픈 덩어리 같은 값이 DB 조회 오류(503)로 가지 않게 */
-const CONVERSION_ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 주소의 줄 번호 — 표준 모양일 때만, 소문자로. 저장소 폴더 이름은 대소문자를 가리므로 DB 가 돌려주는 모양에 맞춘다 */
+export function rowIdFrom(raw: string): string | null {
+  return UUID_SHAPE.test(raw) ? raw.toLowerCase() : null;
+}
 
 /** 요청의 변환 번호 — 모양이 맞을 때만 돌려준다(내 변환인지 DB 에서 확인할 대상) */
 export function wellFormedConversionId(raw: unknown): string | null {
-  return typeof raw === "string" && CONVERSION_ID_SHAPE.test(raw) ? raw : null;
+  return typeof raw === "string" && UUID_SHAPE.test(raw) ? raw : null;
 }
 
 export type ConversionLink =

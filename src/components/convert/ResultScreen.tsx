@@ -2,21 +2,22 @@
 
 // 결과·받기(방향서 §5-9) — 파일 카드가 먼저, 미리보기는 표 하나로.
 // 주 행동: PC 는 [한글 파일 받기], 휴대폰은 노란 [카카오톡으로 보내기](파일함에 보관됐을 때) → [이 휴대폰에 받기].
+// 휴대폰(state.phone)은 결과가 나오면 파일함에 미리 보관돼 [카카오톡으로 보내기]가 한 번에 열린다 — 보낸 뒤 [다시 보내기]·[링크 복사] 한 줄(12-28).
 // 카드가 화면에서 벗어나면 아래에 받기 막대가 올라온다(IntersectionObserver — 카드가 보이는 동안은 숨겨 같은 버튼이 두 번 보이지 않게).
 // PC 프로그램 안내는 카드 대신 맨 아래 글 링크 한 줄(2026-12-12) — 누르면 안내 팝업이 열린다. 첫 변환 뒤 받기 직후의 자동 팝업도 같은 팝업이다.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import KakaoIcon from "@/components/KakaoIcon";
 import { trackEvent } from "@/lib/analytics";
-import { preloadKakaoSdk, shareFileLinkWhenActive, userActivationActive } from "@/lib/kakao-share";
-import { boxIsStale, filledCount, invalidFormulaRows } from "@/lib/web-convert/answers";
+import { preloadKakaoSdk, readyKakaoSend, shareFileLinkWhenActive, userActivationActive } from "@/lib/kakao-share";
+import { answersKey, boxIsStale, filledCount, invalidFormulaRows } from "@/lib/web-convert/answers";
 import { HWPX_MIME } from "@/lib/web-convert/browser/assemble";
-import type { Flow, FlowState } from "@/lib/web-convert/browser/conversion-flow";
+import { blockedByStaleBox, type Flow, type FlowState } from "@/lib/web-convert/browser/conversion-flow";
 import { copyText } from "@/lib/web-convert/browser/clipboard";
 import { downloadUrlFor, shareLinkFor } from "@/lib/web-convert/browser/file-box-client";
 import { ANSWERS, APP_PROMO, FILE_BOX_ASK, NONE_OK, RESULT } from "@/lib/web-convert/copy";
 import { canClaimRefund, resultNotes } from "@/lib/web-convert/outcome";
-import { chargeLink, joinNotes, kakaoButtonVisible, nextReceived, resultEmphasis, tapButtonPlaces, type Emphasis } from "@/lib/web-convert/share-rules";
+import { chargeLink, joinNotes, kakaoButtonVisible, linkBlockPlaces, messageInBar, nameReceiveButton, nextReceived, oneAtATime, resultEmphasis, staleNoticeVisible, tapButtonPlaces, type Emphasis } from "@/lib/web-convert/share-rules";
 import { sentenceLines } from "@/lib/web-convert/text-lines";
 import { useHideChannelButton } from "./ActionBar";
 import PreviewTable, { type RowNote } from "./PreviewTable";
@@ -95,8 +96,8 @@ export default function ResultScreen({
   chargeHref,
 }: {
   state: FlowState;
-  /** 정답을 넣고(setAnswer) 받을 때 정답이 든 최신 파일을 만들고(ensureFile) 첫 받기에서 파일함에 보관하는(ensureBox) 흐름 */
-  flow: Pick<Flow, "ensureFile" | "ensureBox" | "setAnswer" | "setAnswers" | "getState">;
+  /** 정답을 넣고(setAnswer) 받을 때 정답이 든 최신 파일을 만들고(ensureFile) 첫 받기에서 파일함에 보관하는(ensureBox) 흐름. 휴대폰은 링크까지(linkInClick·enableLink) */
+  flow: Pick<Flow, "ensureFile" | "ensureBox" | "setAnswer" | "setAnswers" | "getState" | "linkInClick" | "enableLink" | "linkDelivered">;
   /**
    * 12-26 F6 — 있으면 [새 시험지 변환하기] 자리에 [충전하고 계속 변환하기]가 이 주소로 가는 링크로 나온다(크레딧이 0일 때, 부르는 쪽이 넘긴다).
    * 없으면 지금과 같다. 같은 사이트 안 경로('/charge?…')만 받는다(share-rules.ts chargeLink). 강조 규칙은 [새 시험지 변환하기]와 같다.
@@ -128,6 +129,12 @@ export default function ResultScreen({
    * 지난 결과로 다시 연 화면은 새 화면이라 늘 받기 전에서 시작한다. 파일 만들기 실패·카카오톡 need_tap 은 받은 것이 아니다(share-rules.ts nextReceived).
    */
   const [received, setReceived] = useState(false);
+  /** 이 화면에서 카카오톡 공유 창을 열었는가 — 휴대폰은 그 뒤 [다시 보내기]·[링크 복사] 한 줄을 보인다 */
+  const [kakaoSent, setKakaoSent] = useState(false);
+  /** [링크 복사]의 결과 — 누른 자리(그 한 줄 아래)에 보인다. 위쪽 안내 줄은 막대에서 누르면 화면 밖이다 */
+  const [copyNote, setCopyNote] = useState("");
+  /** [링크 복사]가 도는 중 — 겹쳐 누르면 켜기·복사가 두 번 나간다 */
+  const copying = useRef(false);
   const inApp = typeof navigator !== "undefined" && IN_APP.test(navigator.userAgent);
 
   // 파일 카드가 화면에서 벗어났을 때만 아래 받기 막대를 올린다. 처음(관찰 전)에는 카드가 보인다고 본다
@@ -154,7 +161,7 @@ export default function ResultScreen({
   const figures = state.items.reduce((n, item, i) => (item.state === "ok" ? n + (state.images[i]?.figures.length ?? 0) : n), 0);
   const used = settlement?.okCount ?? null;
   const { box, file } = state;
-  // §4(사용자 결정 ⓐ): 파일함에는 첫 받기·카카오톡을 누를 때 보관한다 — 카카오톡 버튼은 보관 전에도 보이고(누르면 보관한 뒤 보낸다),
+  // §4(사용자 결정 ⓐ): PC 는 첫 받기·카카오톡을 누를 때 파일함에 보관한다(휴대폰은 결과가 나오면 미리) — 카카오톡 버튼은 보관 전에도 보이고(누르면 보관한 뒤 보낸다),
   // 파일함을 안 쓰는 회원(disabled)과 아직 보관 여부를 고르지 않은 회원(ask, 아래 카드에서 고른다)에게는 보이지 않는다
   // choosing(보관 여부 답을 보내는 중)·rejected(서버가 보관을 거절)에도 숨긴다 — 규칙은 share-rules.ts
   const canShare = kakaoButtonVisible(box.status);
@@ -168,6 +175,10 @@ export default function ResultScreen({
     () => boxIsStale({ box: state.box, boxAnswersKey: state.boxAnswersKey, answers: state.answers }),
     [state.box, state.boxAnswersKey, state.answers],
   );
+  // 휴대폰은 곧 갈아 끼우므로, 이미 공유했거나 갈아 끼우지 못했을 때만 알린다(share-rules.ts)
+  /** 안내 속 '[한글 파일 받기]'를 이 화면에 실제로 보이는 버튼 이름으로(휴대폰은 [이 휴대폰에 받기]) */
+  const receiveName = (line: string) => nameReceiveButton(line, state.phone, RESULT.receiveMobile);
+  const showStale = staleNoticeVisible({ stale, phone: state.phone, boxSync: state.boxSync });
   const hasNotes = !!(notes.outage || notes.stop || notes.unsettled || notes.refunded);
 
   const noteFor = (item: (typeof state.items)[number]): RowNote => {
@@ -184,6 +195,7 @@ export default function ResultScreen({
   async function download() {
     setMessage("");
     setTap(null);
+    setCopyNote("");
     const latest = flow.ensureFile();
     // 파일이 있어 저장·받기 링크로 가면 받기를 시작한 것이다 — 파일 만들기 실패(bytes 없음)는 받은 것이 아니다
     setReceived((prev) => nextReceived(prev, { type: "download", started: !!latest.bytes }));
@@ -225,6 +237,20 @@ export default function ResultScreen({
     onDownloaded();
   }
 
+  /** 받기 주소 복사 — 됐으면 흐름에 알린다('아직 열리지 않아요' 안내를 거둘 수 있게) */
+  async function copyShareLink(url: string) {
+    const copied = await copyText(url);
+    if (copied) flow.linkDelivered(url);
+    return copied;
+  }
+
+  /** 카카오톡 카드에 담을 것 */
+  const card = (link: { url: string; expiresAt: string }) => ({
+    url: link.url,
+    title: RESULT.shareTitle(file.name),
+    description: RESULT.shareDescription(state.items.length, parseDate(link.expiresAt)),
+  });
+
   /** [카카오톡으로 보내기] — 카카오톡은 파일함의 받기 링크를 보낸다. 아직 보관 전이면 보관하고(첫 받기와 같은 보관) 보낸다 */
   async function share() {
     // 클릭 순간에 누름이 살아 있었는지 — 첫 await 전에 읽어야 한다. 이미 보관된 결과도 받기 링크·SDK 를 기다리는 사이 끝날 수 있다
@@ -233,10 +259,23 @@ export default function ResultScreen({
     setSharing(true);
     setMessage("");
     setTap(null);
-    trackEvent("web_share_kakao", {});
+    setCopyNote("");
     // 덜 쓴 수식은 한글 파일에 못 들어간다 — 받기와 같이, 보낸 직후에 어느 문제인지 알린다(안내가 겹치면 이어 붙인다)
     const incomplete = invalidFormulaRows(flow.getState().answers);
     const notice = incomplete.length ? ANSWERS.skippedFormula(incomplete) : "";
+    // 휴대폰: 보관 파일·받아 둔 주소·SDK 가 준비돼 있으면 이 클릭 안에서 바로(링크 켜기 → 카카오톡). 여기까지 await 가 없어야 한다
+    const quick = flow.linkInClick((link) => readyKakaoSend(card(link)));
+    trackEvent("web_share_kakao", { one_tap: !!quick });
+    if (quick) {
+      setReceived((prev) => nextReceived(prev, { type: "share", status: quick.value ? "sent" : "failed" }));
+      if (quick.value) {
+        setKakaoSent(true);
+        if (notice) setMessage(notice);
+      } else setMessage(joinNotes((await copyShareLink(quick.url)) ? RESULT.shareCopied : RESULT.shareCopyFailed, notice));
+      setSharing(false);
+      return;
+    }
+    const pressKey = answersKey(flow.getState().answers);
     // 보관을 기다려야 하면(처음 누름·다른 눌림이 올리는 중) 그동안 누름(사용자 동작)이 끝날 수 있다 — 이미 보관된 결과는 기다릴 일이 없다
     const waited = flow.getState().box.status !== "saved";
     await flow.ensureBox();
@@ -247,21 +286,33 @@ export default function ResultScreen({
       setSharing(false);
       return;
     }
-    const link = await shareLinkFor(after.box.id);
+    // 휴대폰: 누른 순간의 정답을 파일함 파일에 못 넣었으면 고치기 전 파일을 보내지 않는다
+    if (blockedByStaleBox(after, pressKey)) {
+      setMessage(joinNotes(RESULT.shareStaleFailed, notice));
+      setSharing(false);
+      return;
+    }
+    let link: { url: string; expiresAt: string } | null;
+    if (after.phone) {
+      // 휴대폰은 링크를 켠 것을 확인하고 보낸다
+      const reply = await flow.enableLink();
+      // 로그인이 풀렸거나 파일이 없어진 것은 아래 링크 안내(linkNotice)가 말한다
+      if (reply.kind === "auth" || reply.kind === "gone") {
+        setSharing(false);
+        return;
+      }
+      link = reply.kind === "ok" ? reply : null;
+    } else link = await shareLinkFor(after.box.id);
     if (!link) {
-      setMessage(joinNotes(RESULT.shareFailed, notice));
+      // 앞선 '아직 열리지 않아요'가 남아 있으면 그것 하나만 말한다
+      if (flow.getState().linkNotice !== "not_open") setMessage(joinNotes(RESULT.shareFailed, notice));
     } else {
-      const attempt = await shareFileLinkWhenActive(
-        {
-          url: link.url,
-          title: RESULT.shareTitle(file.name),
-          description: RESULT.shareDescription(state.items.length, parseDate(link.expiresAt)),
-        },
-        { waited, activeAtStart: activeAtClick },
-      );
+      const attempt = await shareFileLinkWhenActive(card(link), { waited, activeAtStart: activeAtClick });
       // 공유 창이 열렸으면(sent) 보낸 것이다 — need_tap(아직 안 보냄)·failed(링크 복사로 대신)는 받은 것이 아니다
       setReceived((prev) => nextReceived(prev, { type: "share", status: attempt.status }));
       if (attempt.status === "sent") {
+        flow.linkDelivered(link.url);
+        setKakaoSent(true);
         if (notice) setMessage(notice);
       } else if (attempt.status === "need_tap") {
         // 보관을 기다리는 사이 누름이 끝나 지금 부르면 브라우저가 막는다 — 한 번 더 누르게 한다(그 클릭 안에서 보낸다)
@@ -269,7 +320,7 @@ export default function ResultScreen({
         setMessage(joinNotes(RESULT.shareTapNotice, notice));
       } else {
         // 복사가 거절되면(iOS 사파리는 비동기 뒤 사용자 동작이 풀려 거절하기도 한다) 복사했다고 말하지 않는다
-        setMessage(joinNotes((await copyText(link.url)) ? RESULT.shareCopied : RESULT.shareCopyFailed, notice));
+        setMessage(joinNotes((await copyShareLink(link.url)) ? RESULT.shareCopied : RESULT.shareCopyFailed, notice));
       }
     }
     setSharing(false);
@@ -283,10 +334,32 @@ export default function ResultScreen({
     setTap(null);
     setReceived((prev) => nextReceived(prev, { type: "share", status: sent ? "sent" : "failed" }));
     if (sent) {
+      flow.linkDelivered(pending.url);
+      setKakaoSent(true);
       setMessage(pending.notice);
       return;
     }
-    void copyText(pending.url).then((copied) => setMessage(joinNotes(copied ? RESULT.shareCopied : RESULT.shareCopyFailed, pending.notice)));
+    void copyShareLink(pending.url).then((copied) => setMessage(joinNotes(copied ? RESULT.shareCopied : RESULT.shareCopyFailed, pending.notice)));
+  }
+
+  /** [링크 복사](휴대폰, 보낸 뒤 한 줄) — 준비돼 있으면 누른 그 자리에서 복사한다 */
+  function copyLink() {
+    return oneAtATime(copying, async () => {
+      setMessage("");
+      setCopyNote("");
+      const note = (copied: boolean) => setCopyNote(copied ? RESULT.linkCopied : RESULT.linkCopyFailed);
+      const quick = flow.linkInClick((link) => () => copyShareLink(link.url));
+      if (quick) return note(await quick.value);
+      // 정답을 고쳐 파일함 파일이 낡았다 — 바꾼 뒤 복사한다. 아이폰은 기다린 뒤의 복사를 막을 수 있고, 그때는 한 번 더 누르면 바로 된다
+      const pressKey = answersKey(flow.getState().answers);
+      await flow.ensureBox();
+      const after = flow.getState();
+      if (after.box.status !== "saved") return setCopyNote(RESULT.shareFailed);
+      if (blockedByStaleBox(after, pressKey)) return setCopyNote(RESULT.shareStaleFailed);
+      const reply = await flow.enableLink();
+      if (reply.kind === "ok") return note(await copyShareLink(reply.url));
+      if (reply.kind === "retry" && flow.getState().linkNotice !== "not_open") setCopyNote(RESULT.shareFailed);
+    });
   }
 
   const storage: ReactNode =
@@ -377,8 +450,80 @@ export default function ResultScreen({
     </button>
   );
 
+  // 휴대폰: 보낸 뒤 한 줄([다시 보내기]·[링크 복사])과 링크 안내 — [카카오톡 열기]와 같은 규칙으로 막대 아니면 카드 아래 한 곳
+  const linkPlaces = linkBlockPlaces({
+    phone: state.phone,
+    // '아직 열리지 않아요'는 보낸 뒤의 안내다 — 다시 열어 이 화면에서 보낸 적이 없어도 [다시 보내기]·[링크 복사]를 준다
+    sent: kakaoSent || state.linkNotice === "not_open",
+    hasLink: !!state.share,
+    notice: !!state.linkNotice,
+    tap: !!tap,
+    barShown: showBar,
+  });
+  const linkNoticeText =
+    state.linkNotice === "not_open" ? RESULT.linkNotOpen : state.linkNotice === "auth" ? RESULT.linkAuth : state.linkNotice === "gone" ? RESULT.shareFailed : null;
+  /** 아래 막대(좁은 자리) — 물음과 두 버튼을 한 줄로. 링크 안내가 있으면 물음 대신 그 안내를 보인다 */
+  const linkBarBlock = (
+    <div data-block="sent-link">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        {linkNoticeText ? (
+          <p role="status" className="py-1.5 text-[13px] leading-5 text-zinc-900">
+            {linkNoticeText}
+          </p>
+        ) : (
+          <p className="py-1.5 text-[13px] leading-5 text-zinc-600">{RESULT.sentAskShort}</p>
+        )}
+        {linkPlaces.resend && (
+          <div className="ml-auto flex shrink-0 gap-4 whitespace-nowrap">
+            <button type="button" data-action="share-again" disabled={sharing} onClick={() => void share()} className={`rounded-sm py-1.5 ${button.link} ${focus}`}>
+              {RESULT.sentAgain}
+            </button>
+            <button type="button" data-action="share-copy" onClick={() => void copyLink()} className={`rounded-sm py-1.5 ${button.link} ${focus}`}>
+              {RESULT.sentCopy}
+            </button>
+          </div>
+        )}
+      </div>
+      {linkPlaces.resend && copyNote && (
+        <p role="status" className="text-[13px] leading-5 text-zinc-900">
+          {copyNote}
+        </p>
+      )}
+    </div>
+  );
+  /** 카드 안 — [카카오톡으로 보내기]·[이 휴대폰에 받기] 바로 아래 */
+  const linkCardBlock = (
+    <div data-block="sent-link" className="space-y-1.5 pt-1">
+      {linkNoticeText && (
+        <p role="status" className="text-[13px] leading-5 text-zinc-900">
+          {linkNoticeText}
+        </p>
+      )}
+      {linkPlaces.resend && (
+        <>
+          <p className="text-[13px] leading-5 text-zinc-600">{RESULT.sentAsk}</p>
+          <div className="flex gap-2">
+            <button type="button" data-action="share-again" disabled={sharing} onClick={() => void share()} className={`btn-outline whitespace-nowrap ${button.sm}`}>
+              {RESULT.sentAgain}
+            </button>
+            <button type="button" data-action="share-copy" onClick={() => void copyLink()} className={`btn-outline whitespace-nowrap ${button.sm}`}>
+              {RESULT.sentCopy}
+            </button>
+          </div>
+          {copyNote && (
+            <p role="status" className="text-[13px] leading-5 text-zinc-900">
+              {copyNote}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   // 두 번째 누름 [카카오톡 열기] — 휴대폰은 아래 막대가 보이면 막대의 카카오톡 자리에, 아니면 카드 아래에(같은 버튼이 동시에 두 군데 보이지 않게). PC 는 카드 아래
   const tapPlaces = tapButtonPlaces({ tap: !!tap, barShown: showBar });
+  // 누른 결과 안내 줄은 카드 아래라, 휴대폰에서 막대로 눌렀으면 화면 밖이다 — 그때는 막대에 보인다(share-rules.ts)
+  const barMessage = messageInBar({ phone: state.phone, barShown: showBar && ready, tapInBar: tapPlaces.bar, message });
   const tapButton = (className: string) => (
     <button type="button" data-action="share-tap" onClick={sendTap} className={`kakao-btn ${button.lg} ${className}`}>
       <KakaoIcon />
@@ -413,10 +558,10 @@ export default function ResultScreen({
               {/* §8: 받은 파일 형식 안내 — 파일 정보 줄 아래 작은 회색 한 줄(PC·휴대폰 같은 문장) */}
               <p className="mt-1 text-[13px] leading-5 text-zinc-500">{RESULT.hwpxNote}</p>
               {storage && <p className="mt-1 text-[13px] leading-5 text-zinc-500">{storage}</p>}
-              {/* 보관한 뒤에 정답을 고쳤다 — 파일함·카카오톡으로 가는 파일은 보관한 그때의 파일이다 */}
-              {stale && (
+              {/* 보관한 뒤에 정답을 고쳤다 — 파일함·카카오톡으로 가는 파일은 보관한 그때의 파일이다(휴대폰은 갈아 끼우지 못한 때만) */}
+              {showStale && (
                 <p role="status" className="mt-1 text-[13px] leading-5 text-zinc-700">
-                  {RESULT.boxStale}
+                  {receiveName(RESULT.boxStale)}
                 </p>
               )}
             </div>
@@ -437,6 +582,7 @@ export default function ResultScreen({
               <div className="mt-5 grid gap-2.5 pointer-fine:hidden">
                 {canShare && kakaoButton("w-full")}
                 {downloadButton(`${emphasisClass(phoneRoles.download)} w-full ${button.lg}`, RESULT.receiveMobile)}
+                {linkPlaces.inline && linkCardBlock}
               </div>
               {/* PC */}
               <div className="mt-5 hidden pointer-fine:block md:mt-0 md:shrink-0 [&>button]:w-full md:[&>button]:w-auto">{pcDownloadButton}</div>
@@ -466,8 +612,9 @@ export default function ResultScreen({
           )}
         </div>
 
-        <p role="status" className={message ? "mt-3 text-sm text-zinc-900" : "sr-only"}>
-          {message}
+        {/* 막대에 같은 안내가 보이는 동안 손가락 화면에서는 투명하게 — 자리와 읽어 주기는 그대로 */}
+        <p role="status" className={message ? `mt-3 text-sm text-zinc-900${barMessage ? " opacity-0 pointer-fine:opacity-100" : ""}` : "sr-only"}>
+          {receiveName(message)}
         </p>
         {(tapPlaces.inlinePhone || tapPlaces.inlinePc) && (
           // 두 번째 누름 — 기다리느라 첫 누름이 끝났다. 눌린 이 클릭 안에서 바로 카카오톡 공유 창을 연다.
@@ -551,6 +698,9 @@ export default function ResultScreen({
             {APP_PROMO.link}
           </button>
         </div>
+        {/* 아래 막대에 '보낸 뒤 한 줄'이 붙으면 막대가 그만큼 높아진다 — 마지막 내용이 가려지지 않게 */}
+        {linkPlaces.bar && <div aria-hidden="true" className="h-16 pointer-fine:hidden" />}
+        {barMessage && <div aria-hidden="true" className="h-16 pointer-fine:hidden" />}
       </main>
 
       {/* 아래 받기 막대 — 파일 카드가 화면 밖일 때만. 움직임이 싫으면(reduce) 바로 나타났다 사라진다 */}
@@ -569,6 +719,13 @@ export default function ResultScreen({
             <div className="flex w-full flex-col gap-2 pointer-fine:hidden">
               {/* 막대에서 [카카오톡으로 보내기]를 눌러 두 번째 누름이 필요해지면 그 자리에서 바로 [카카오톡 열기]가 보이게 한다 — 안내는 버튼 위에 짧게 */}
               {tapPlaces.bar && <p className="text-[13px] leading-5 text-zinc-700">{RESULT.shareTapNotice}</p>}
+              {barMessage && (
+                // 읽어 주기는 위의 안내 줄이 한다
+                <p aria-hidden="true" data-block="bar-message" className="text-[13px] leading-5 text-zinc-900">
+                  {receiveName(message)}
+                </p>
+              )}
+              {linkPlaces.bar && linkBarBlock}
               <div className="flex w-full gap-2.5">
                 {canShare && (tapPlaces.bar ? tapButton("min-w-0 flex-1 px-3! whitespace-nowrap") : kakaoButton("min-w-0 flex-1 px-3! whitespace-nowrap"))}
                 {downloadButton(`${emphasisClass(phoneRoles.download)} ${button.lg} min-w-0 flex-1 px-3! whitespace-nowrap`, RESULT.receiveMobile)}

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { KAKAO_JS_KEY, preloadKakaoSdk, shareFileLinkWhenActive, userActivationActive, userActivationLost, type KakaoSdk } from "./kakao-share.ts";
+import { KAKAO_JS_KEY, preloadKakaoSdk, readyKakaoSend, shareFileLinkWhenActive, userActivationActive, userActivationLost, type KakaoSdk } from "./kakao-share.ts";
 
 const OPTS = { url: "https://mathocr.ai.kr/s/abc", title: "중간고사", description: "문제 9 · 1월 12일까지 받을 수 있어요" };
 
@@ -152,4 +152,22 @@ test("A5: userActivationLost — isActive 가 false 일 때만 true", () => {
 
 test("A5: preloadKakaoSdk 는 브라우저가 아니면(서버·시험) 아무 일도 하지 않는다", () => {
   assert.doesNotThrow(() => preloadKakaoSdk());
+});
+
+test("한 번에 보내기: SDK 가 이미 있으면 기다리지 않고 보낼 함수를 준다(12-28 단위 B)", () => {
+  const kakao = fakeSdk();
+  const send = readyKakaoSend(OPTS, kakao.sdk);
+  assert.ok(send);
+  assert.deepEqual(kakao.inits, [KAKAO_JS_KEY]);
+  assert.equal(kakao.sent.length, 0, "부르기 전에는 보내지 않는다");
+  assert.equal(send(), true);
+  const card = kakao.sent[0] as { content: { link: { webUrl: string } }; buttons: Array<{ title: string }> };
+  assert.equal(card.content.link.webUrl, OPTS.url);
+  assert.equal(card.buttons[0].title, "파일 받기");
+});
+
+test("한 번에 보내기: SDK 가 아직 없거나(차단·로딩 중) 보낼 수 없으면 null·false", () => {
+  assert.equal(readyKakaoSend(OPTS, undefined), null);
+  assert.equal(readyKakaoSend(OPTS), null, "브라우저가 아니면");
+  assert.equal(readyKakaoSend(OPTS, fakeSdk({ throws: true }).sdk)?.(), false);
 });

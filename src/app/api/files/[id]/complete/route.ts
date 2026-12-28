@@ -9,6 +9,7 @@ import {
   filePath,
   looksLikeHangulFile,
   previewImagePath,
+  rowIdFrom,
   sanitizePreview,
 } from "@/lib/file-box";
 
@@ -26,8 +27,8 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
   }
-  const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+  const id = rowIdFrom((await params).id);
+  if (!id) {
     return NextResponse.json({ error: "잘못된 파일입니다." }, { status: 400 });
   }
 

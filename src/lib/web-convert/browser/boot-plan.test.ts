@@ -14,6 +14,7 @@ import {
   findPast,
   findResultElsewhere,
   findResultLeft,
+  boxWorkState,
   readingOnce,
   seenPastId,
   findResume,
@@ -377,6 +378,10 @@ test("파일함 보관이 도는 중(saving·choosing)이면 끝나기를 기다
   assert.equal(isBoxBusy("saving"), true);
   assert.equal(isBoxBusy("choosing"), true);
   for (const status of ["idle", "saved", "disabled", "ask", "failed", "rejected"]) assert.equal(isBoxBusy(status), false, status);
+  // 12-28 단위 B: 휴대폰에서 같은 줄의 파일을 갈아 끼우는 중(box 는 saved 그대로)도 기다린다
+  assert.equal(isBoxBusy(boxWorkState({ box: { status: "saved" }, boxSync: "syncing" })), true);
+  for (const boxSync of ["idle", "failed", "shared"]) assert.equal(isBoxBusy(boxWorkState({ box: { status: "saved" }, boxSync })), false, boxSync);
+  assert.equal(boxWorkState({ box: { status: "saving" }, boxSync: "idle" }), "saving");
 
   let clock = 0;
   const slept: number[] = [];

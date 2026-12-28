@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const admin = createAdminClient();
   const { data: row } = await admin
     .from("stored_files")
-    .select("id, user_id, file_name, expires_at, file_deleted_at, uploaded_at, deleted_at")
+    .select("id, user_id, file_name, expires_at, file_deleted_at, uploaded_at, deleted_at, object_name")
     .eq("share_token", token)
     .maybeSingle();
   if (!row || !row.uploaded_at || row.deleted_at || row.file_deleted_at || isExpired(row.expires_at)) {
@@ -49,7 +49,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { data, error } = await admin.storage
     .from(FILE_BOX_BUCKET)
-    .createSignedUrl(filePath(row.user_id, row.id), 60);
+    .createSignedUrl(filePath(row.user_id, row.id, row.object_name ?? undefined), 60);
   if (error || !data) {
     console.error("[share] signed url failed", { file_id: row.id, error: error?.message });
     return NextResponse.redirect(back, 303);

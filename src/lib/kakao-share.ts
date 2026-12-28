@@ -105,6 +105,37 @@ export function preloadKakaoSdk(): void {
   loadSdk().catch(() => {});
 }
 
+/**
+ * SDK 가 이미 있으면 기다리지 않고 '보내는 함수'를 준다 — 버튼을 누른 그 클릭 안에서 바로 보내려고(휴대폰 결과 화면).
+ * 아직 없으면 null. source 는 시험에서 가짜 SDK 를 넣는 자리.
+ */
+export function readyKakaoSend(
+  opts: { url: string; title: string; description: string },
+  source: KakaoSdk | undefined = typeof window === "undefined" ? undefined : window.Kakao,
+): (() => boolean) | null {
+  if (!source) return null;
+  try {
+    if (!source.isInitialized()) source.init(KAKAO_JS_KEY);
+  } catch (e) {
+    console.error("[kakao-share]", e);
+    return null;
+  }
+  return sender(source, cardSettings({ ...opts, buttonTitle: "파일 받기" }));
+}
+
+/** 준비한 카드를 보내는 함수 — 보냈으면 true */
+function sender(kakao: KakaoSdk, settings: Record<string, unknown>): () => boolean {
+  return () => {
+    try {
+      kakao.Share.sendDefault(settings);
+      return true;
+    } catch (e) {
+      console.error("[kakao-share]", e);
+      return false;
+    }
+  };
+}
+
 /** navigator.userActivation 의 모양(Chrome·Edge·Safari 16.4+·Firefox 120+) — 시험에서 가짜로 넣을 수 있게 필요한 칸만 */
 type ActivationSource = { userActivation?: { isActive?: boolean } } | null | undefined;
 
@@ -147,16 +178,7 @@ export async function shareFileLinkWhenActive(
   try {
     const kakao = await (options.load ?? loadSdk)();
     if (!kakao.isInitialized()) kakao.init(KAKAO_JS_KEY);
-    const settings = cardSettings({ ...opts, buttonTitle: "파일 받기" });
-    send = () => {
-      try {
-        kakao.Share.sendDefault(settings);
-        return true;
-      } catch (e) {
-        console.error("[kakao-share]", e);
-        return false;
-      }
-    };
+    send = sender(kakao, cardSettings({ ...opts, buttonTitle: "파일 받기" }));
   } catch (e) {
     console.error("[kakao-share]", e);
     return { status: "failed" };

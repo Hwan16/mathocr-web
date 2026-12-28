@@ -15,6 +15,8 @@
 
 //   ?files=ok 가짜 파일함이 보관을 받아 준다, ?files=ask '보관할까요?'를 먼저 묻는다(답하면 ok), ?files=disabled 꺼짐, ?files=rejected 서버가 변환 번호를 남의 것이라며 거절(403), ?files=off(기본) 503.
 //   올리기·마감 기록은 sessionStorage 'wc-mock-files-log' 에 쌓인다(시험·화면 확인용).
+//   휴대폰 한 번에 보내기(12-28): ?replace=shared|fail 파일 갈아 끼우기의 답(=ok 로 되돌림), ?share=fail|auth|gone 받기 링크 '켜기'의 답(=ok 로 되돌림),
+//   ?kakao=mock 진짜 카카오 SDK 대신 가짜(공유 창을 열지 않고 기록만 — 'KAKAO 주소'), ?kakao=real 로 되돌림.
 
 // 변환(start·problem·finish)도 가짜로 답한다 — 시작하면 고른 문제 수만큼 크레딧이 빠져 /me 에 반영된다(탭을 닫을 때까지 이 탭이 기억).
 //   ?used=0 으로 쓴 수를 지운다.
@@ -169,6 +171,9 @@ function scenarioMe(s: string) {
 const MOCK_UPLOAD = "/__mock-upload/";
 const KEY_FILES = "wc-mock-files";
 const KEY_FILES_LOG = "wc-mock-files-log";
+const KEY_REPLACE = "wc-mock-replace";
+const KEY_SHARE = "wc-mock-share";
+const KEY_KAKAO = "wc-mock-kakao";
 
 /**
  * 가짜 변환 결과 한 문제 — 정답 입력(§4) 화면 확인용으로 세 모양을 돌아가며 준다:
@@ -230,14 +235,29 @@ async function handleFiles(path: string, init: RequestInit | undefined): Promise
     logFiles(`POST ${id}`);
     return json(200, { id, upload_url: `${window.location.origin}${MOCK_UPLOAD}${id}`, expires_at: new Date(Date.now() + 30 * 86400_000).toISOString() });
   }
-  const sub = /^\/api\/files\/([^/]+)\/(complete|share|download)$/.exec(path);
+  const sub = /^\/api\/files\/([^/]+)\/(complete|content|share|download)$/.exec(path);
   if (sub) {
     const [, id, kind] = sub;
     if (kind === "complete") {
       logFiles(`COMPLETE ${id}`);
       return json(200, { expires_at: new Date(Date.now() + 30 * 86400_000).toISOString() });
     }
-    if (kind === "share") return json(200, { url: `${window.location.origin}/r/mock-${id}`, expires_at: new Date(Date.now() + 7 * 86400_000).toISOString() });
+    if (kind === "content") {
+      const answer = store().getItem(KEY_REPLACE);
+      logFiles(`REPLACE ${id} ${answer ?? "ok"}`);
+      if (answer === "shared") return json(409, { error: "mock", code: "already_shared" });
+      if (answer === "fail") return json(500, { error: "mock" });
+      return json(200, { success: true });
+    }
+    if (kind === "share") {
+      const prepare = (JSON.parse(String(init?.body ?? "{}")) as { prepare?: boolean }).prepare === true;
+      const answer = prepare ? null : store().getItem(KEY_SHARE);
+      logFiles(`SHARE ${prepare ? "prepare" : `enable ${answer ?? "ok"}`} ${id}`);
+      if (answer === "fail") return json(500, { error: "mock" });
+      if (answer === "auth") return json(401, { error: "mock" });
+      if (answer === "gone") return json(404, { error: "mock" });
+      return json(200, { url: `${window.location.origin}/r/mock-${id}`, expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(), active: !prepare });
+    }
     return json(200, { url: `${window.location.origin}${MOCK_UPLOAD}${id}` });
   }
   return json(404, { error: "mock" });
@@ -361,6 +381,23 @@ export function installWebConvertMock(): void {
   if (account) store().setItem(KEY_ACCOUNT, account);
   const files = params.get("files");
   if (files) store().setItem(KEY_FILES, files);
+  for (const [name, key] of [
+    ["replace", KEY_REPLACE],
+    ["share", KEY_SHARE],
+    ["kakao", KEY_KAKAO],
+  ] as const) {
+    const value = params.get(name);
+    if (value === "ok" || value === "real") store().removeItem(key);
+    else if (value) store().setItem(key, value);
+  }
+  // 가짜 카카오 SDK — 화면 캡처 때 진짜 카카오를 부르지 않게
+  if (store().getItem(KEY_KAKAO) === "mock") {
+    window.Kakao = {
+      init: () => {},
+      isInitialized: () => true,
+      Share: { sendDefault: (settings) => logFiles(`KAKAO ${(settings.content as { link: { webUrl: string } }).link.webUrl}`) },
+    };
+  }
   if (w.__webConvertMock) return;
   w.__webConvertMock = true;
 
