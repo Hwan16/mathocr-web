@@ -15,6 +15,8 @@ export const WEB_TRIAL_JOINED_BEFORE = "2026-12-30T00:00:00+09:00";
 export const WEB_TRIAL_USE_UNTIL = "2027-02-01T00:00:00+09:00";
 /** Resend 는 같은 키를 24시간만 기억한다. 지급한 지 이보다 오래됐으면 다시 보내지 않는다(두 번 받는 일 방지) */
 export const WEB_TRIAL_RESEND_WINDOW_MS = 20 * 60 * 60 * 1000;
+/** 지급한 지 이보다 짧으면 다른 실행이 지금 그 사람에게 보내는 중일 수 있다 — 끼어들지 않는다 */
+export const WEB_TRIAL_RESEND_MIN_AGE_MS = 60 * 1000;
 
 const DAY_MS = 86_400_000;
 
@@ -57,9 +59,9 @@ export function webTrialExcludeReason(c: WebTrialCandidate, nowMs: number): stri
   return null;
 }
 
-/** 이미 지급한 회원에게 메일을 다시 보내도 되는가 — 같은 날 재시도만 허용한다 */
+/** 이미 지급한 회원에게 메일을 다시 보내도 되는가 — 1분 뒤부터 20시간까지만 */
 export function canRetryMail(grantedAt: string | null, nowMs: number): boolean {
   if (!grantedAt) return false;
   const age = nowMs - Date.parse(grantedAt);
-  return Number.isFinite(age) && age < WEB_TRIAL_RESEND_WINDOW_MS;
+  return age >= WEB_TRIAL_RESEND_MIN_AGE_MS && age < WEB_TRIAL_RESEND_WINDOW_MS;
 }

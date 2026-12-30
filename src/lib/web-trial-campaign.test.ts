@@ -8,7 +8,7 @@ import test, { beforeEach } from "node:test";
 const stub = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`;
 const STUBS = {
   "lib/supabase/admin": stub("export const createAdminClient = () => globalThis.__trial.admin;"),
-  "lib/service-flags": stub("export const isWebConvertDisabled = async () => globalThis.__trial.webOff;"),
+  "lib/service-flags": stub("export const isWebConvertKilledByEnv = () => false;"),
 };
 register(stub(`
 import { existsSync } from "node:fs";
@@ -35,7 +35,7 @@ const NOW = Date.parse("2027-01-04T12:00:00+09:00");
 const HOUR = 3_600_000;
 
 const world = {
-  webOff: false,
+  service_flags: [] as Row[],
   profiles: [] as Row[],
   auth: {} as Record<string, Row>,
   conversions: [] as Row[],
@@ -46,12 +46,14 @@ const world = {
   rpc: [] as Row[],
   mails: [] as { to: string[]; subject: string; html: string; key: string }[],
   mailFail: new Set<string>(),
+  mailStatus: 500,
+  mailTakesMs: 0,
   order: [] as string[],
   admin: null as unknown,
 };
 (globalThis as unknown as { __trial: typeof world }).__trial = world;
 
-function query(table: "profiles" | "conversions" | "payments") {
+function query(table: "service_flags" | "profiles" | "conversions" | "payments") {
   const filters: ((row: Row) => boolean)[] = [];
   let single = false;
   const chain: Row = {};
@@ -82,9 +84,10 @@ world.admin = {
     if (world.payments.some((p) => p.pg_transaction_id === a.p_transaction_id)) return { data: { success: false, error: "duplicate_transaction" }, error: null };
     world.payments.push({ user_id: id, amount: a.p_amount, pg_transaction_id: a.p_transaction_id, created_at: new Date(Date.now()).toISOString() });
     const p = world.profiles.find((r) => r.id === id)!;
-    const expired = Date.parse(p.expires_at as string) < Date.now();
+    const expires = p.expires_at ? Date.parse(p.expires_at as string) : Date.now(); // 만료일이 없으면 지금 기준(0009 의 coalesce)
+    const expired = expires < Date.now();
     p.credits = expired ? a.p_credits : (p.credits as number) + (a.p_credits as number);
-    p.expires_at = new Date(Math.max(Date.parse(p.expires_at as string), Date.now() + (a.p_validity_days as number) * 24 * HOUR)).toISOString();
+    p.expires_at = new Date(Math.max(expires, Date.now() + (a.p_validity_days as number) * 24 * HOUR)).toISOString();
     world.order.push(`grant:${id}`);
     return { data: { success: true }, error: null };
   },
@@ -98,7 +101,8 @@ globalThis.fetch = (async (url: unknown, init: { body: string; headers: Record<s
   const body = JSON.parse(init.body);
   world.mails.push({ ...body, key: init.headers["Idempotency-Key"] });
   world.order.push(`mail:${body.to[0]}`);
-  return world.mailFail.has(body.to[0]) ? new Response("{}", { status: 500 }) : new Response(JSON.stringify({ id: `m-${world.mails.length}` }));
+  clock += world.mailTakesMs;
+  return world.mailFail.has(body.to[0]) ? new Response(JSON.stringify({ message: `cannot send to ${body.to[0]}` }), { status: world.mailStatus }) : new Response(JSON.stringify({ id: `m-${world.mails.length}` }));
 }) as unknown as typeof fetch;
 
 const rules = await import("./web-trial-campaign.ts");
@@ -119,7 +123,7 @@ function member(id: string, over: Row = {}, auth: Row = {}) {
 
 beforeEach(() => {
   clock = NOW;
-  Object.assign(world, { webOff: false, profiles: [], auth: {}, conversions: [], payments: [], failTable: null, failAuth: false, rpcFail: new Set(), rpc: [], mails: [], mailFail: new Set(), order: [] });
+  Object.assign(world, { service_flags: [], mailStatus: 500, mailTakesMs: 0, profiles: [], auth: {}, conversions: [], payments: [], failTable: null, failAuth: false, rpcFail: new Set(), rpc: [], mails: [], mailFail: new Set(), order: [] });
   member("operator", { role: "admin", email: "Boss@Example.com" });
   member("a");
   member("b", { expires_at: "2027-01-06T00:00:00Z" });
@@ -134,13 +138,15 @@ test("대상: 조건에서 하나라도 벗어나면 빠지고, 이유별로 센
   member("banned", {}, { banned_until: "2099-01-01T00:00:00Z" });
   member("unbanned", {}, { banned_until: "2026-11-01T00:00:00Z" });
   member("old", { created_at: "2026-06-30T14:59:59Z" });
+  member("firstmoment", { created_at: "2026-06-30T15:00:00Z" });
   member("new", { created_at: "2026-12-29T15:00:00Z" });
   member("lastday", { created_at: "2026-12-29T14:59:59Z" });
   member("testaccount");
   const { status, body } = await call("GET", "?exclude=testaccount");
   assert.equal(status, 200);
-  assert.deepEqual(body.targets.map((t: Row) => t.user_id).sort(), ["a", "b", "lastday", "regranted", "unbanned"]);
+  assert.deepEqual(body.targets.map((t: Row) => t.user_id).sort(), ["a", "b", "firstmoment", "lastday", "regranted", "unbanned"]);
   assert.deepEqual(body.excluded, { admin: 1, already_converted: 1, paid: 1, unconfirmed: 1, banned: 1, joined_out_of_range: 2, excluded_by_caller: 1 });
+  assert.equal(body.targets.find((t: Row) => t.user_id === "lastday").email, "la***@example.com", "응답에 회원 주소를 그대로 싣지 않는다");
   assert.equal(world.rpc.length + world.mails.length, 0, "GET 은 지급도 발송도 하지 않는다");
 });
 
@@ -167,6 +173,31 @@ test("발송: 지급이 먼저고, 만료된 회원은 딱 20, 남아 있던 회
   assert.ok(world.mails[0].html.includes("uid=a&amp;token="), "수신거부 링크는 받는 사람 것");
 });
 
+test("발송: 만료일이 없거나 잔액이 0이어도 20크레딧과 유효기간이 들어간다", async () => {
+  Object.assign(world.profiles.find((p) => p.id === "a")!, { credits: 0, expires_at: null });
+  await call("POST", "?action=send&confirm=2");
+  const a = world.profiles.find((p) => p.id === "a")!;
+  assert.equal(a.credits, 20);
+  assert.ok(Date.parse(a.expires_at as string) >= Date.parse(rules.WEB_TRIAL_USE_UNTIL));
+});
+
+test("도중에 멈추기: 메일 한도(429)나 시간이 다 되면 남은 사람은 지급도 하지 않고, 다시 부르면 이어서 끝난다", async () => {
+  member("c"); member("d");
+  world.mailFail.add("b@example.com"); world.mailStatus = 429;
+  const first = await call("POST", "?action=send&confirm=4");
+  assert.deepEqual([first.body.stopped, first.body.granted, first.body.mailed, first.body.mail_failed, first.body.not_attempted], ["rate_limited", 2, 1, 1, 2]);
+  assert.ok(!JSON.stringify(first.body).includes("b@example.com"), "Resend 오류 글에 든 주소도 가린다");
+  assert.deepEqual(world.payments.map((p) => p.user_id), ["a", "b"]);
+  world.mailFail.clear(); clock += HOUR;
+  const second = await call("POST", "?action=send&confirm=4");
+  assert.deepEqual([second.body.stopped, second.body.granted, second.body.already_granted, second.body.mailed, second.body.not_attempted], [null, 2, 2, 4, 0]);
+  assert.ok(world.profiles.filter((p) => p.role !== "admin" && p.id !== "b").every((p) => p.credits === 20));
+
+  clock = NOW; Object.assign(world, { payments: [], mails: [], mailTakesMs: 130_000 });
+  const slow = await call("POST", "?action=send&confirm=4");
+  assert.deepEqual([slow.body.stopped, slow.body.granted, slow.body.not_attempted], ["time_budget", 2, 2]);
+});
+
 test("지급이 실패한 사람에게는 메일을 보내지 않고, 나머지는 계속한다", async () => {
   world.rpcFail.add("a");
   const { body } = await call("POST", "?action=send&confirm=2");
@@ -178,6 +209,9 @@ test("다시 부르기: 두 번 지급하지 않고, 같은 날은 같은 키로
   world.mailFail.add("a@example.com");
   assert.equal((await call("POST", "?action=send&confirm=2")).body.mail_failed, 1);
   world.mailFail.clear();
+  const sent = world.mails.length;
+  const rightAway = await call("POST", "?action=send&confirm=2");
+  assert.deepEqual([rightAway.body.already_granted, rightAway.body.mailed, world.mails.length], [2, 0, sent], "겹쳐 부르면 끼어들지 않는다");
   clock = NOW + HOUR;
   const again = await call("POST", "?action=send&confirm=2");
   assert.deepEqual([again.body.granted, again.body.already_granted, again.body.mailed], [0, 2, 2]);
@@ -200,7 +234,8 @@ test("막는 조건: 인원 확인 불일치·25명 초과·기간 종료·웹 �
   await blocked("?action=send", 409);
   await blocked("?action=send&confirm=3", 409);
   await blocked("", 400);
-  world.webOff = true; await blocked("?action=send&confirm=2", 409); world.webOff = false;
+  world.service_flags = [{ key: "web_convert_disabled", value: true }]; await blocked("?action=send&confirm=2", 409); world.service_flags = [];
+  world.failTable = "service_flags"; await blocked("?action=send&confirm=2", 409); world.failTable = null;
   clock = Date.parse(rules.WEB_TRIAL_USE_UNTIL); await blocked("?action=send&confirm=2", 409); clock = NOW;
   for (const table of ["profiles", "conversions", "payments"]) { world.failTable = table; await blocked("?action=send&confirm=2", 500); }
   world.failTable = null;
@@ -230,6 +265,8 @@ test("본문: 광고 표기·수신거부·사업자 정보가 있고, 그림 �
   const html = mail.buildWebTrialHtml("u1");
   assert.ok(mail.WEB_TRIAL_SUBJECT.startsWith("(광고) "));
   for (const part of ["수신거부 Unsubscribe", "/api/unsubscribe?kind=user&amp;uid=u1&amp;token=", "환희에듀테크랩", "20크레딧", "1월 31일까지", "utm_campaign=web_trial_2612"]) assert.ok(html.includes(part), part);
+  const { verifyUnsubscribeToken } = await import("./unsubscribe.ts");
+  assert.ok(verifyUnsubscribeToken("u1", /uid=u1&amp;token=([0-9a-f]+)/.exec(html)![1], "user"), "수신거부 토큰이 실제 검사를 통과한다");
   const images = [...html.matchAll(/src="https:\/\/mathocr\.ai\.kr(\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(images.length, 5);
   for (const path of images) assert.ok(existsSync(new URL(`../../public${path}`, import.meta.url)), path);

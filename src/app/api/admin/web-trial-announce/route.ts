@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { REPLY_TO } from "@/lib/mail";
-import { isWebConvertDisabled } from "@/lib/service-flags";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isBearerAuthorized, maskEmail, redactEmails, stopReasonAfter, type StopReason } from "@/lib/terms-notice-batch";
+import { isWebEntryOpen } from "@/lib/web-entry";
 import {
   WEB_TRIAL_BATCH,
   WEB_TRIAL_CREDITS,
@@ -28,7 +29,9 @@ import { WEB_TRIAL_SUBJECT, buildWebTrialHtml } from "@/lib/web-trial-mail-2027-
 // 순서: 한 명씩 지급 → 성공한 사람에게만 메일. 크레딧 없는 '넣어 뒀어요' 메일이 나가지 않는다.
 //   지급은 grant_plan_credits(만료된 잔액은 20으로 새로 채우고 유효기간도 함께 바꾼다. 거래 번호가 같으면 다시 지급하지 않는다).
 //   ⚠️ 관리자 화면의 수동 지급(add_credits_raw)은 유효기간을 안 바꿔 만료된 회원이 쓸 수 없다 — 여기서 쓰지 말 것.
-// 다시 부르기: 지급은 됐는데 메일만 실패한 사람은 같은 날 다시 부르면 메일만 간다. 20시간이 지났으면 보내지 않고 보고한다.
+// 다시 부르기: 지급은 됐는데 메일만 실패한 사람은 1분 뒤~20시간 안에 다시 부르면 메일만 간다. 그 밖에는 보내지 않고 보고한다.
+// 도중에 멈추기: Resend 한도(429)에 걸리거나 240초가 지나면 남은 사람은 지급도 하지 않는다(stopped·not_attempted).
+//   크레딧만 먼저 들어가고 메일은 못 받는 사람을 만들지 않으려는 것 — 다시 부르면 남은 사람부터 이어진다.
 // 조회가 하나라도 실패하면 전체를 멈춘다 — 변환·결제 이력을 못 본 채 지급하지 않는다.
 
 export const dynamic = "force-dynamic";
@@ -44,8 +47,7 @@ type Target = { user_id: string; email: string };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function authorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  return !!secret && request.headers.get("authorization") === `Bearer ${secret}`;
+  return isBearerAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET);
 }
 
 async function sendMail(apiKey: string, to: string, userId: string, idempotencyKey: string) {
@@ -69,16 +71,18 @@ async function sendMail(apiKey: string, to: string, userId: string, idempotencyK
     const body = await res.json().catch(() => ({}));
     return {
       ok: res.ok,
+      status: res.status,
       resend_id: typeof body?.id === "string" ? (body.id as string) : null,
-      error: res.ok ? null : `${res.status} ${JSON.stringify(body).slice(0, 300)}`,
+      error: res.ok ? null : `${res.status} ${redactEmails(JSON.stringify(body)).slice(0, 300)}`,
     };
   } catch (error) {
-    return { ok: false, resend_id: null, error: error instanceof Error ? error.message : String(error) };
+    return { ok: false, status: 0, resend_id: null, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
 async function countRows(admin: Admin, table: "conversions" | "payments", userId: string): Promise<number> {
   let query = admin.from(table).select("id", { count: "exact", head: true }).eq("user_id", userId);
+  // 상태(status)는 보지 않는다 — 환불한 회원도 결제한 적이 있으니 뺀다
   if (table === "payments") query = query.gt("amount", 0);
   const { count, error } = await query;
   if (error || typeof count !== "number") throw new Error(`${table} count failed`);
@@ -141,7 +145,7 @@ export async function GET(request: NextRequest) {
       validity_days: webTrialValidityDays(nowMs),
       recipients: targets.length,
       excluded,
-      targets,
+      targets: targets.map((t) => ({ user_id: t.user_id, email: maskEmail(t.email) })),
     });
   } catch (error) {
     console.error("[web-trial-announce] collect failed", error);
@@ -173,7 +177,8 @@ export async function POST(request: NextRequest) {
   const nowMs = Date.now();
   const validityDays = webTrialValidityDays(nowMs);
   if (validityDays <= 0) return NextResponse.json({ error: "offer ended" }, { status: 409 });
-  if (await isWebConvertDisabled()) return NextResponse.json({ error: "web convert is off" }, { status: 409 });
+  // 스위치 상태를 못 읽어도 멈춘다 — isWebConvertDisabled 는 못 읽으면 켜짐으로 봐서 여기서는 쓰지 않는다
+  if (!(await isWebEntryOpen())) return NextResponse.json({ error: "web convert is off" }, { status: 409 });
 
   let targets: Target[];
   try {
@@ -190,8 +195,12 @@ export async function POST(request: NextRequest) {
   }
 
   const results: { user_id: string; email: string; grant: string; mail: string; resend_id: string | null; error: string | null }[] = [];
+  let stopped: StopReason | null = null;
+  let mailStatus = 0;
   for (const t of targets) {
-    const row = { user_id: t.user_id, email: t.email, grant: "failed", mail: "skipped", resend_id: null as string | null, error: null as string | null };
+    stopped = stopReasonAfter(mailStatus, Date.now() - nowMs);
+    if (stopped) break;
+    const row = { user_id: t.user_id, email: maskEmail(t.email), grant: "failed", mail: "skipped", resend_id: null as string | null, error: null as string | null };
     results.push(row);
     const transactionId = webTrialTransactionId(t.user_id);
     const { data, error } = await admin.rpc("grant_plan_credits", {
@@ -217,6 +226,7 @@ export async function POST(request: NextRequest) {
     }
 
     const mail = await sendMail(apiKey, t.email, t.user_id, `${WEB_TRIAL_BATCH}/${t.user_id}`);
+    mailStatus = mail.status;
     row.mail = mail.ok ? "sent" : "failed";
     row.resend_id = mail.resend_id;
     row.error = mail.error;
@@ -232,6 +242,8 @@ export async function POST(request: NextRequest) {
     grant_failed: results.filter((r) => r.grant === "failed").length,
     mailed: results.filter((r) => r.mail === "sent").length,
     mail_failed: results.filter((r) => r.mail === "failed").length,
+    stopped,
+    not_attempted: targets.length - results.length,
   };
   console.info("[web-trial-announce] done", summary);
   return NextResponse.json({ ...summary, results });
