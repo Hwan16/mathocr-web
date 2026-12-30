@@ -42,6 +42,8 @@ const world = {
   payments: [] as Row[],
   failTable: null as string | null,
   failAuth: false,
+  authNow: 0,
+  authPeak: 0,
   rpcFail: new Set<string>(),
   rpc: [] as Row[],
   mails: [] as { to: string[]; subject: string; html: string; key: string }[],
@@ -74,7 +76,12 @@ function query(table: "service_flags" | "profiles" | "conversions" | "payments")
 
 world.admin = {
   from: query,
-  auth: { admin: { getUserById: async (id: string) => (world.failAuth ? { data: null, error: { message: "down" } } : { data: { user: world.auth[id] }, error: null }) } },
+  auth: { admin: { getUserById: async (id: string) => {
+    world.authPeak = Math.max(world.authPeak, ++world.authNow);
+    await new Promise((done) => setImmediate(done));
+    world.authNow--;
+    return world.failAuth ? { data: null, error: { message: "down" } } : { data: { user: world.auth[id] }, error: null };
+  } } },
   // grant_plan_credits(0009)와 같은 규칙: 거래 번호가 같으면 거절, 만료됐으면 새로 채우고 아니면 더한다
   rpc: async (name: string, a: Row) => {
     assert.equal(name, "grant_plan_credits");
@@ -123,7 +130,7 @@ function member(id: string, over: Row = {}, auth: Row = {}) {
 
 beforeEach(() => {
   clock = NOW;
-  Object.assign(world, { service_flags: [], mailStatus: 500, mailTakesMs: 0, profiles: [], auth: {}, conversions: [], payments: [], failTable: null, failAuth: false, rpcFail: new Set(), rpc: [], mails: [], mailFail: new Set(), order: [] });
+  Object.assign(world, { service_flags: [], mailStatus: 500, mailTakesMs: 0, profiles: [], auth: {}, conversions: [], payments: [], failTable: null, failAuth: false, authPeak: 0, rpcFail: new Set(), rpc: [], mails: [], mailFail: new Set(), order: [] });
   member("operator", { role: "admin", email: "Boss@Example.com" });
   member("a");
   member("b", { expires_at: "2027-01-06T00:00:00Z" });
@@ -147,6 +154,7 @@ test("대상: 조건에서 하나라도 벗어나면 빠지고, 이유별로 센
   assert.deepEqual(body.targets.map((t: Row) => t.user_id).sort(), ["a", "b", "firstmoment", "lastday", "regranted", "unbanned"]);
   assert.deepEqual(body.excluded, { admin: 1, already_converted: 1, paid: 1, unconfirmed: 1, banned: 1, joined_out_of_range: 2, excluded_by_caller: 1 });
   assert.equal(body.targets.find((t: Row) => t.user_id === "lastday").email, "la***@example.com", "응답에 회원 주소를 그대로 싣지 않는다");
+  assert.equal(world.authPeak, 8, "여덟 명씩 한꺼번에 조회한다 — 한 명씩이면 운영에서 90초를 넘긴다");
   assert.equal(world.rpc.length + world.mails.length, 0, "GET 은 지급도 발송도 하지 않는다");
 });
 

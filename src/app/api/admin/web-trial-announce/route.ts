@@ -40,6 +40,8 @@ export const maxDuration = 300;
 const FROM = "AI MathOCR <noreply@mathocr.ai.kr>";
 /** Resend 초당 요청 한도 여유 — 건당 간격(ms) */
 const SEND_INTERVAL_MS = 600;
+/** 한꺼번에 조회하는 회원 수. 한 명씩 하면 48명에 90초를 넘겨(2026-12-30 운영 실측) 발송에 쓸 시간까지 잡아먹는다 */
+const LOOKUP_BATCH = 8;
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Target = { user_id: string; email: string };
@@ -99,27 +101,36 @@ async function collectTargets(admin: Admin, exclude: Set<string>, nowMs: number)
 
   const targets: Target[] = [];
   const excluded: Record<string, number> = {};
-  for (const p of data) {
-    let reason: string | null = exclude.has(p.id) ? "excluded_by_caller" : null;
-    if (!reason) {
-      const { data: auth, error: authError } = await admin.auth.admin.getUserById(p.id);
-      if (authError || !auth?.user) throw new Error("auth lookup failed");
-      reason = webTrialExcludeReason(
-        {
-          role: p.role,
-          email: p.email,
-          marketingOptIn: p.marketing_opt_in,
-          joinedAt: p.created_at,
-          emailConfirmed: !!auth.user.email_confirmed_at,
-          bannedUntil: (auth.user as { banned_until?: string }).banned_until ?? null,
-          conversions: await countRows(admin, "conversions", p.id),
-          paidPayments: await countRows(admin, "payments", p.id),
-        },
-        nowMs
-      );
-    }
-    if (reason) excluded[reason] = (excluded[reason] ?? 0) + 1;
-    else targets.push({ user_id: p.id, email: p.email.trim() });
+  const reasonFor = async (p: (typeof data)[number]): Promise<string | null> => {
+    if (exclude.has(p.id)) return "excluded_by_caller";
+    const [{ data: auth, error: authError }, conversions, paidPayments] = await Promise.all([
+      admin.auth.admin.getUserById(p.id),
+      countRows(admin, "conversions", p.id),
+      countRows(admin, "payments", p.id),
+    ]);
+    if (authError || !auth?.user) throw new Error("auth lookup failed");
+    return webTrialExcludeReason(
+      {
+        role: p.role,
+        email: p.email,
+        marketingOptIn: p.marketing_opt_in,
+        joinedAt: p.created_at,
+        emailConfirmed: !!auth.user.email_confirmed_at,
+        bannedUntil: (auth.user as { banned_until?: string }).banned_until ?? null,
+        conversions,
+        paidPayments,
+      },
+      nowMs
+    );
+  };
+  for (let i = 0; i < data.length; i += LOOKUP_BATCH) {
+    const batch = data.slice(i, i + LOOKUP_BATCH);
+    const reasons = await Promise.all(batch.map(reasonFor));
+    batch.forEach((p, k) => {
+      const reason = reasons[k];
+      if (reason) excluded[reason] = (excluded[reason] ?? 0) + 1;
+      else targets.push({ user_id: p.id, email: p.email.trim() });
+    });
   }
   return { targets, excluded };
 }
