@@ -5,18 +5,18 @@ import { unsubscribeToken } from "@/lib/unsubscribe";
 //
 // 대상: 가입하고 변환을 한 번도 안 한 회원 중 마케팅 수신 동의자(고르는 규칙은 web-trial-campaign.ts).
 // 광고성 정보(정보통신망법 제50조) — 제목 "(광고)" + 수신거부 링크 + 발신 사업자 표기 필수.
-// 문구·디자인: 2026-12-30 사용자 승인. 시안 원본은 앱 저장소 docs/mockups/mail-web-trial/.
+// 문구·디자인: 2026-12-30 사용자 승인(제목·미리보기 문장·첫 버튼은 12-31에 웹 강조로 바꿈). 시안 원본은 앱 저장소 docs/mockups/mail-web-trial/.
 // 모양은 표 + 인라인 스타일만 쓴다 — 네이버·지메일·아웃룩은 <style>·flex·배경 그림을 지우거나 다르게 그린다.
 // 그림이 막혀도 뜻이 통하게 글과 버튼은 글자로 둔다. 그림은 실제 변환 화면이다(학교 이름은 지웠다).
 
 export const WEB_TRIAL_SUBJECT =
-  "(광고) 방학 특강 교재, 문제 옮겨 치지 마세요 — 20문제 무료로 넣어 뒀어요";
+  "(광고) 이제 설치 없이 웹에서 바로 한글 파일로 — 20문제 무료로 넣어 뒀어요";
 
 const SITE_URL = "https://mathocr.ai.kr";
 const IMG = `${SITE_URL}/mail/web-trial-2027-01`;
 const CTA_URL = `${SITE_URL}/convert?utm_source=email&amp;utm_medium=email&amp;utm_campaign=web_trial_2612`;
 // 받은편지함에서 제목 옆에 보이는 문장(본문에는 보이지 않음)
-const PREHEADER = "설치 없이 사진만 올리면 한글 파일로. 1월 31일까지 쓰시면 돼요.";
+const PREHEADER = "홈페이지에 수학 문제 사진만 올리면 돼요. 1월 31일까지 쓰시면 돼요.";
 // 광고성 메일 발신자 표기 (정보통신망법 시행령 — 전송자 명칭·주소·전화번호)
 const BUSINESS_FOOTER =
   "환희에듀테크랩 · 대표 김기환 · 인천광역시 연수구 송도문화로84번길 24, 206동 201호 · 전화 010-4552-5994";
@@ -62,7 +62,7 @@ export function buildWebTrialHtml(userId: string): string {
 <p style="${P}">방학 특강 교재 만드실 때죠.<br />문제 옮겨 치는 시간이라도 아끼시라고, 선생님 계정에 <strong style="color:#6d28d9;">20크레딧</strong>을 넣어 뒀어요. 한 문제에 1크레딧이니 <strong>20문제를 무료로</strong> 변환할 수 있어요. <strong>1월 31일까지</strong> 쓰시면 돼요.</p>
 <p style="${P}">가입하셨을 때와 달라진 게 하나 있어요. 이제 <strong>프로그램을 설치하지 않아도 돼요.</strong> 홈페이지에 시험지 PDF나 사진을 올리면 바로 한글 파일로 나와요. 휴대폰이나 맥에서도요.</p>
 <div style="height:8px;line-height:8px;font-size:1px;">&nbsp;</div>
-${button("무료 20문제 변환해 보기")}
+${button("웹에서 바로 20문제 변환해 보기")}
 <p style="margin:12px 0 0;${FONT}font-size:13px;line-height:1.6;color:#71717a;text-align:center;">이 메일을 받은 주소로 로그인하면 돼요.<br />비밀번호가 기억나지 않으면 로그인 화면에서 다시 정할 수 있어요.</p>
 </td></tr>
 <tr><td style="padding:44px 28px 0;">
