@@ -21,6 +21,7 @@
     "test:nicepay": "node --experimental-strip-types --test src/lib/nicepay.test.ts",
     "test:pricing": "node --experimental-strip-types --test src/lib/launch-price.test.ts src/lib/payments.routes.test.ts src/lib/payments.routes.off.test.ts src/components/price/plan-price.test.ts",
     "test:outage": "node --experimental-strip-types --test src/lib/provider-outage.test.ts",
+    "test:web-trial": "node --experimental-strip-types --test src/lib/web-trial-campaign.test.ts",
     "test:validity-extend": "node --experimental-strip-types --test src/lib/validity-extend.test.ts",
     "test:ledger": "node --experimental-strip-types --test src/lib/email-ledger.test.ts src/lib/email-ledger.routes.test.ts src/app/terms/rejoin-notice.test.ts src/app/terms/amendment-1219.test.ts src/app/privacy/contact.test.ts src/app/privacy/web-storage.test.ts src/lib/terms-notice-mail-2027-02-01.test.ts src/lib/terms-notice-batch.test.ts src/lib/onboarding-mail.test.ts src/lib/signup-free-credits.test.ts",
     "test:webconvert-browser": "node --experimental-strip-types --test src/lib/web-convert/browser/layout-refine.test.ts src/lib/web-convert/browser/crop.test.ts src/lib/web-convert/browser/whiten.test.ts src/lib/web-convert/browser/browser-utils.test.ts src/lib/web-convert/browser/pdfjs-assets.test.ts src/lib/web-convert/browser/input-limits.test.ts",
