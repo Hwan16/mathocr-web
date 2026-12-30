@@ -242,6 +242,8 @@ export async function POST(request: NextRequest) {
     grant_failed: results.filter((r) => r.grant === "failed").length,
     mailed: results.filter((r) => r.mail === "sent").length,
     mail_failed: results.filter((r) => r.mail === "failed").length,
+    /** 크레딧은 들어가 있는데 이번에 메일을 건너뛴 수 — 0 이 아니면 results 를 보고 1분 뒤 다시 부른다 */
+    mail_skipped: results.filter((r) => r.grant === "already_granted" && r.mail === "skipped").length,
     stopped,
     not_attempted: targets.length - results.length,
   };

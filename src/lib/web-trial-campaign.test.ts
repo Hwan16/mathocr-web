@@ -211,7 +211,7 @@ test("다시 부르기: 두 번 지급하지 않고, 같은 날은 같은 키로
   world.mailFail.clear();
   const sent = world.mails.length;
   const rightAway = await call("POST", "?action=send&confirm=2");
-  assert.deepEqual([rightAway.body.already_granted, rightAway.body.mailed, world.mails.length], [2, 0, sent], "겹쳐 부르면 끼어들지 않는다");
+  assert.deepEqual([rightAway.body.already_granted, rightAway.body.mailed, rightAway.body.mail_skipped, world.mails.length], [2, 0, 2, sent], "겹쳐 부르면 끼어들지 않는다");
   clock = NOW + HOUR;
   const again = await call("POST", "?action=send&confirm=2");
   assert.deepEqual([again.body.granted, again.body.already_granted, again.body.mailed], [0, 2, 2]);
