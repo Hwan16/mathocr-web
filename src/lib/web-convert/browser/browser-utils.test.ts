@@ -9,7 +9,7 @@ import {
   sniffImageKind,
   thumbnailSize,
 } from "./image-load.ts";
-import { fitWithEncoder, SERVER_MAX_BASE64_LENGTH, type JpegEncoder } from "./fit-upload.ts";
+import { fitWithEncoder, pngSize, SERVER_MAX_BASE64_LENGTH, SERVER_MAX_SIDE, type JpegEncoder } from "./fit-upload.ts";
 import { checkPdfBytes, checkPdfPages, checkPhotoCount, INPUT_LIMITS } from "./input-limits.ts";
 
 /** SOI + (EXIF APP1) + SOF0 + SOS 로 된 최소 JPEG 머리. */
@@ -116,6 +116,52 @@ test("업로드 맞추기 — 한도 안이면 그대로, 넘으면 JPEG → 0.8
     throw new Error("decode fail");
   });
   assert.equal(broken.blob, big); // 오류면 원본(서버가 거절 → 원본 이미지 대체, 앱과 같음)
+});
+
+/** 크기만 진짜인 PNG 머리 + 채움 바이트. */
+function pngHead(width: number, height: number, totalBytes = 1000): Blob {
+  const bytes = new Uint8Array(totalBytes);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width);
+  view.setUint32(20, height);
+  return new Blob([bytes]);
+}
+
+// 2027-01-01 회원 실패: 쪽 크기가 큰 PDF 의 가로로 긴 문제가 9,302×1,462 로 잘려 Claude 가 400 으로 거절(한 변 8,000 초과)
+test("업로드 맞추기 — 용량은 작아도 한 변이 AI 한도를 넘으면 비율대로 줄인다", async () => {
+  assert.ok(SERVER_MAX_SIDE <= 8000);
+  assert.deepEqual(await pngSize(pngHead(9302, 1462)), { width: 9302, height: 1462 });
+  assert.equal(await pngSize(new Blob([new Uint8Array(1000)])), null); // PNG 가 아님
+  assert.equal(await pngSize(new Blob([new Uint8Array([0x89, 0x50])])), null); // 잘린 파일
+
+  for (const [w, h] of [[9302, 1462], [1462, 9302], [10632, 1575], [16384, 1000]]) {
+    const calls: string[] = [];
+    const r = await fitWithEncoder(pngHead(w, h), "png", fakeEncoder(w, h, () => 1000, calls));
+    assert.equal(r.changed, true, `${w}x${h}`);
+    assert.equal(r.subtype, "jpeg");
+    assert.equal(calls.length, 2); // 한 번만 굽고 닫는다
+    const [cw, ch] = calls[0].split("x").map(Number);
+    assert.equal(Math.max(cw, ch), SERVER_MAX_SIDE);
+    assert.ok(Math.abs(cw / ch - w / h) / (w / h) < 0.01, `비율 ${calls[0]}`);
+  }
+
+  // 한도 안은 한 바이트도 안 바꾸고 인코더도 열지 않는다(평소 시험지 — 품질·속도 그대로)
+  for (const [w, h] of [[2232, 877], [3508, 4961], [SERVER_MAX_SIDE, 1500]]) {
+    const calls: string[] = [];
+    const blob = pngHead(w, h);
+    const r = await fitWithEncoder(blob, "png", fakeEncoder(w, h, () => 1, calls));
+    assert.equal(r.blob, blob);
+    assert.equal(r.changed, false);
+    assert.deepEqual(calls, []);
+  }
+
+  // 줄여도 용량이 넘으면 줄인 크기에서 0.8배씩 이어 간다 — 한 변 한도를 다시 넘지 않는다
+  const limitBytes = (SERVER_MAX_BASE64_LENGTH / 4) * 3;
+  const calls: string[] = [];
+  const both = await fitWithEncoder(pngHead(10000, 1600, limitBytes + 1), "png", fakeEncoder(10000, 1600, (w, h) => Math.round((w * h) / 4), calls));
+  assert.equal(both.changed, true);
+  for (const c of calls.slice(0, -1)) assert.ok(Math.max(...c.split("x").map(Number)) <= SERVER_MAX_SIDE, c);
 });
 
 // 12-15 사용자 결정으로 한도를 바꿨다(사진 10장, PDF 는 브라우저 안전선 100MB·100쪽). 경계 시험은 input-limits.test.ts 에 따로 있다.

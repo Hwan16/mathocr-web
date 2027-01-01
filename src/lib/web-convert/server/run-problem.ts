@@ -23,6 +23,7 @@ import {
   claudeCallTimeoutMs,
   failedAttemptCostUsd,
   providerOutageDetail,
+  rejectedReason,
   resolveClaudeModel,
   usageOf,
 } from "../../ocr/claude-call.ts";
@@ -244,6 +245,7 @@ async function recognize(input: RunProblemInput): Promise<ProblemOutcome> {
         model: run.failed.plan.model,
         est_cost_usd: Number(failedCostUsd.toFixed(6)),
         blocked_reason: `fallback:${run.failed.reason}`,
+        provider_message: rejectedReason(run.failed.attempt),
       });
     }
     const usage = run.attempt.ok ? usageOf(run.attempt.data) : {};
@@ -258,6 +260,7 @@ async function recognize(input: RunProblemInput): Promise<ProblemOutcome> {
         duration_ms: run.attempt.durationMs,
         model: run.plan.model,
         fallback_from: run.failed?.plan.model,
+        provider_message: rejectedReason(run.attempt),
         est_cost_usd: Number(costUsd.toFixed(6)),
         input_tokens: usage.input_tokens ?? 0,
         output_tokens: usage.output_tokens ?? 0,

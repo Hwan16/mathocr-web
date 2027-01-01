@@ -18,6 +18,7 @@ import {
   APP_PROXY_CLAUDE_TIMEOUTS,
   failedAttemptCostUsd,
   providerOutageDetail,
+  rejectedReason,
   resolveClaudeModel,
   runClaudeWithFallback,
   usageOf,
@@ -278,6 +279,7 @@ export async function POST(request: NextRequest) {
         duration_ms: run.failed.attempt.durationMs, model: run.failed.plan.model,
         est_cost_usd: Number(failedCostUsd.toFixed(6)),
         blocked_reason: `fallback:${run.failed.reason}`,
+        provider_message: rejectedReason(run.failed.attempt),
         app_version: appVersion,
       });
     }
@@ -289,6 +291,7 @@ export async function POST(request: NextRequest) {
       logOcrUsage({
         provider: "claude", user_id: user.id, ok: false,
         status: attempt.status, duration_ms: attempt.durationMs, model: plan.model,
+        provider_message: rejectedReason(attempt),
         app_version: appVersion,
       });
       const upstreamError = attempt.data.error as { message?: string; type?: string } | undefined;

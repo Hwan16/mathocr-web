@@ -626,20 +626,22 @@ function successLog(model: string, usage: typeof USAGE_55, cost: number, duratio
   });
 }
 
-function fallbackLog(status: number, durationMs: number, reason: string, cost = 0) {
+function fallbackLog(status: number, durationMs: number, reason: string, cost = 0, providerMessage?: string) {
   return log({
     provider: "claude", user_id: TEST_USER_ID, ok: false, status,
     duration_ms: durationMs, model: MODEL_SONNET_5_5,
     est_cost_usd: Number(cost.toFixed(6)),
     blocked_reason: `fallback:${reason}`,
+    provider_message: providerMessage,
     app_version: APP_VERSION,
   });
 }
 
-function failureLog(status: number, durationMs: number, model: string) {
+function failureLog(status: number, durationMs: number, model: string, providerMessage?: string) {
   return log({
     provider: "claude", user_id: TEST_USER_ID, ok: false,
     status, duration_ms: durationMs, model,
+    provider_message: providerMessage,
     app_version: APP_VERSION,
   });
 }
@@ -828,8 +830,8 @@ describe("POST /api/ocr/claude", () => {
     assert.deepEqual(r.events.slice(CLAUDE_PREFIX.length), [
       fetch55(40_000),
       fetch46(56_200),
-      fallbackLog(400, 800, "http_400:invalid_request_error"),
-      failureLog(400, 700, MODEL_SONNET_4_6),
+      fallbackLog(400, 800, "http_400:invalid_request_error", 0, "bad image"),
+      failureLog(400, 700, MODEL_SONNET_4_6, "prompt is too long"),
     ]);
     restore();
 

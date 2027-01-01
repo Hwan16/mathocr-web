@@ -1785,6 +1785,33 @@ describe("problem", () => {
     }
   });
 
+  test("Claude 가 요청을 거절하면(400) 이유를 사용 로그에 남긴다 — 회원 응답은 그대로", async () => {
+    signIn(seedUser());
+    const id = await startOk();
+    const message = "image dimensions exceed max allowed size: 8000 pixels";
+    const rejected = () =>
+      ({
+        status: 400,
+        json: { type: "error", error: { type: "invalid_request_error", message: message + "x".repeat(500) } },
+      }) as unknown as ReturnType<typeof claudeOk>;
+    const lines: string[] = [];
+    const saved = console.log;
+    console.log = (...args: unknown[]) => void lines.push(String(args[0]));
+    let res;
+    try {
+      res = await recognize(id, 0, { claude: [rejected(), rejected()] });
+    } finally {
+      console.log = saved;
+    }
+    assert.deepEqual(res.body, { status: "failed", idx: 0, reason: "unreadable", retryable: false });
+    const claude = lines.filter((l) => l.startsWith("{")).map((l) => JSON.parse(l)).filter((l) => l.provider === "claude");
+    assert.equal(claude.length, 2);
+    for (const l of claude) {
+      assert.ok(l.provider_message.startsWith(message));
+      assert.equal(l.provider_message.length, 200);
+    }
+  });
+
   test("'한 번 더'에서 5.5 가 실패해도 4.6 까지 세 번째로 부르지 않는다 — 판정은 그 실패로", async () => {
     signIn(seedUser());
     const id = await startOk({ count: 2 });

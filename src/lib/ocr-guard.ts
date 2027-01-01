@@ -398,6 +398,8 @@ export function logOcrUsage(entry: {
   output_tokens?: number;
   cache_read_tokens?: number;
   blocked_reason?: string;
+  // Claude 전용: 요청이 거절됐을 때(400·413) 제공사가 알려 준 이유(앞 200자) — DB 에는 적지 않는다
+  provider_message?: string;
   // Claude 전용: 실제로 응답한 모델, 5.5 실패로 4.6이 대신 응답했으면 원래 모델
   model?: string;
   fallback_from?: string;

@@ -10,7 +10,7 @@
 | `detect-image.ts` | 자동 인식 전송 그림(긴 변 2400 이하, JPEG q87) | `layout_analyzer.py` `analyze_page_server` |
 | `layout-refine.ts` | 자동 인식 박스 다듬기(여백·중복 제거·잉크 따라 늘리기·그림 넣기) | `layout_analyzer.py` `_finalize` 흐름 |
 | `crop.ts` | 문제 자르기(150 → 300dpi)·그림 가리기 | `pdf_handler.py`·`image_document.py` `crop_polygon_masked` |
-| `fit-upload.ts` | 서버 한도(base64 2,800,000자) 맞추기 | `upload_image.py` |
+| `fit-upload.ts` | 서버 한도(base64 2,800,000자)·AI 한 변 한도(8,000화소) 맞추기 | `upload_image.py` |
 | `whiten.ts` | 그림 배경 하얗게(AUTO) — **그림에만**, 문제 크롭(AI 입력)·원본엔 안 씀. 실패하면 원본 바이트 | `figure_cleanup.py` `whiten_figure_png` |
 | `prepare-problems.ts` | [변환] 직후 문제 자르기 + 그림 따로 자르기(그림은 `whiten.ts` 를 거침) + 서버 한도 맞추기 + 지문 | `converter_worker.py` |
 | `input-limits.ts` | 올린 파일 한도(§5-8 제안값 — 🙋 숫자 결정 전) | — |

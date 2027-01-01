@@ -156,6 +156,17 @@ export function failedAttemptCostUsd(failed: NonNullable<ClaudeRunResult["failed
     : 0;
 }
 
+/**
+ * 요청 자체가 거절됐을 때(400·413) 제공사가 알려 준 이유 — 사용 로그에만 짧게 남긴다.
+ * 종류(invalid_request_error)만으로는 그림 크기·형식 중 무엇 때문인지 알 수 없었다(2027-01-01 회원 실패).
+ * 시험지 내용이 아니라 요청 형식 설명이지만, 만일을 위해 200자에서 자른다.
+ */
+export function rejectedReason(attempt: ClaudeAttempt): string | undefined {
+  if (attempt.ok || (attempt.status !== 400 && attempt.status !== 413)) return undefined;
+  const message = (attempt.data.error as { message?: unknown } | undefined)?.message;
+  return typeof message === "string" && message ? message.slice(0, 200) : undefined;
+}
+
 /** 장애 기록(markProviderOutage)에 남길 원인 — "5.5 <폴백 이유> → <모델> <마지막 실패>". */
 export function providerOutageDetail(run: ClaudeRunResult): string {
   const { plan, attempt } = run;
